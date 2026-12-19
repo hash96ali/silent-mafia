@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Gavel, Landmark, Lock, Pause, Trophy, Volume2 } from "lucide-react";
+import { Check, Gavel, Landmark, Lock, Mic, Pause, Trophy } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FootballPublic, FootballSubPublic } from "../../features/football/public";
 import { SUB_NAMES } from "../../features/football/types";
@@ -353,35 +353,60 @@ function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballS
           {cur.stage === "over" && <Result view={view} team={cur.result} />}
         </>
       );
-    case "bank":
+    case "bank": {
+      const color = view.teams[cur.team].color;
+      const step = cur.balance > 0 ? Math.round(Math.log2(cur.balance)) : -1; // 1, 2, 4… → 0, 1, 2…
+      const ladder = Array.from({ length: BANK_QUESTIONS }, (_, i) => 2 ** i).reverse();
       return (
-        <>
-          <TeamBanner view={view} team={cur.team} text={cur.player ? `يجاوب: ${cur.player}` : "البنك"} />
-          {cur.stage === "running" && (
-            <div className="flex items-center gap-[2vw]">
-              <Clock timer={cur.timer} now={now} />
-              <span className="rounded-[0.5vw] bg-[#0b1a44] px-[1.6vw] py-[1vh] text-[1.8vw] font-black text-blue-100">
-                {cur.asked >= BANK_QUESTIONS ? "خلصت الأسئلة" : `السؤال ${cur.asked + 1} من ${BANK_QUESTIONS}`}
-              </span>
-            </div>
-          )}
-          {cur.question && <p className="max-w-[80vw] text-[3vw] leading-snug font-black">{cur.question}</p>}
-          <div className="flex items-center gap-[3vw]">
-            <div className="rounded-[2vw] border-2 border-amber-300/60 bg-amber-400/10 px-[3vw] py-[2vh]">
-              <p className="text-[1.4vw] text-amber-200">رصيد الجولة</p>
-              <p key={cur.balance} className="tv-pop text-[6vw] leading-none font-black tabular-nums">
-                {cur.balance}
-              </p>
-            </div>
-            {TEAMS.map((t) => (
-              <Chip key={t} color={view.teams[t].color} label={<span className="flex items-center gap-1"><Landmark className="size-[1.2vw]" /> {view.teams[t].name}</span>} value={String(cur.banks[t])} />
-            ))}
+        <div className="grid w-full max-w-[92vw] grid-cols-[13vw_1fr_17vw] items-center gap-[3vw]">
+          <div className="flex flex-col gap-[0.5vh]">
+            {ladder.map((v) => {
+              const i = Math.log2(v);
+              const here = i === step;
+              const passed = i < step;
+              return (
+                <div key={v} className={`flex items-center justify-between rounded-[0.3vw] px-[1vw] text-[1.6vw] font-black tabular-nums transition-all ${here ? "tv-pop py-[0.8vh] text-[#0a1840]" : "py-[0.35vh]"}`} style={{ background: here ? color : passed ? "rgb(47 107 255 / 0.25)" : "rgb(255 255 255 / 0.04)", color: here ? undefined : passed ? "#dbe6ff" : "rgb(219 230 255 / 0.35)", boxShadow: here ? `0 0 30px ${color}88` : "none" }}>
+                  <span className="text-[1vw] opacity-60">{i + 1}</span>
+                  <span>{v}</span>
+                </div>
+              );
+            })}
           </div>
-          <p className="text-[1.1vw] text-neutral-500">
-            الدور {cur.turn} من {cur.total} · الفائز بالبنك ياخذ 3 نقاط
-          </p>
-        </>
+          <div className="flex flex-col items-center gap-[3vh]">
+            <TeamBanner view={view} team={cur.team} text={cur.stage === "running" && cur.player ? `يجاوب: ${cur.player}` : "البنك"} />
+            {cur.stage === "running" && (
+              <div className="flex items-center gap-[2.5vw]">
+                <Clock timer={cur.timer} now={now} mid />
+                <div className="flex flex-col items-center gap-[1vh] rounded-[0.6vw] bg-[#0a1840] px-[2.2vw] py-[2vh]" style={{ borderTop: `0.6vh solid ${color}` }}>
+                  <span className="text-[1.2vw] text-blue-200/70">رصيد الجولة</span>
+                  <span key={cur.balance} className="tv-pop text-[11vh] leading-none font-black tabular-nums">{cur.balance}</span>
+                  <span className="text-[1.1vw] text-blue-200/60">{cur.asked >= BANK_QUESTIONS ? "خلصت الأسئلة، احفظوا!" : `السؤال ${cur.asked + 1} من ${BANK_QUESTIONS}`}</span>
+                </div>
+              </div>
+            )}
+            {cur.stage === "ready" && <p className="text-[1.6vw] text-blue-200/70">استعدوا… وقولوا «بنك» عشان تحفظون الرصيد</p>}
+            {cur.stage === "over" && (
+              <p className="tv-pop rounded-[0.5vw] bg-[#0a1840] px-[2vw] py-[1.4vh] text-[2.4vw] font-black">
+                خلص الدور · بنك {view.teams[cur.team].name}: <span style={{ color }}>{cur.banks[cur.team]}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-[2vh]">
+            {TEAMS.map((t) => (
+              <div key={t} className="flex flex-col items-center gap-[1vh] rounded-[0.6vw] bg-[#0a1840] px-[1.5vw] py-[2vh]" style={{ borderTop: `0.6vh solid ${view.teams[t].color}`, opacity: t === cur.team ? 1 : 0.7 }}>
+                <span className="flex items-center gap-[0.5vw] text-[1.5vw] font-black" style={{ color: view.teams[t].color }}>
+                  <Landmark className="size-[1.4vw]" /> بنك {view.teams[t].name}
+                </span>
+                <span key={cur.banks[t]} className="tv-pop rounded-[0.4vw] bg-white px-[1.6vw] text-[6vh] leading-tight font-black text-[#0a1840] tabular-nums">{cur.banks[t]}</span>
+              </div>
+            ))}
+            <p className="text-center text-[1vw] text-blue-200/50">
+              الدور {cur.turn} من {cur.total} · الفائز ياخذ 3 نقاط
+            </p>
+          </div>
+        </div>
       );
+    }
     case "who":
       return (
         <>
@@ -535,6 +560,19 @@ function Clock({ timer, now, big, mid }: { timer: Timer; now: number; big?: bool
   );
 }
 
+/** Equalizer bars beside the mic; still and low when the clip is paused. */
+function Bars({ playing, side }: { playing: boolean; side: "start" | "end" }) {
+  const n = 14;
+  return (
+    <div className="flex h-[14vh] items-center gap-[0.45vw]">
+      {Array.from({ length: n }, (_, i) => {
+        const k = side === "start" ? i : n - 1 - i; // taller near the mic
+        return <span key={i} className={`w-[0.5vw] rounded-full ${playing ? "fb-eq" : ""}`} style={{ background: ROYAL, opacity: 0.35 + (k / n) * 0.65, height: playing ? undefined : "12%", animationDelay: `${(i * 0.17) % 1}s`, animationDuration: `${0.6 + ((i * 7) % 5) / 10}s` }} />;
+      })}
+    </div>
+  );
+}
+
 /** Plays the clip in step with the host's play, pause and replay. */
 function AudioPlayer({ media, playback, offset }: { media: string | null; playback: { playing: boolean; startedAt: number | null; offset: number; seq: number }; offset: number }) {
   const ref = useRef<HTMLAudioElement>(null);
@@ -551,16 +589,29 @@ function AudioPlayer({ media, playback, offset }: { media: string | null; playba
   }, [media, playback.playing, playback.startedAt, playback.offset, playback.seq, offset, tick]);
 
   return (
-    <div className="flex flex-col items-center gap-[2vh]">
-      <div className={`flex size-[24vh] items-center justify-center rounded-full border-4 ${playback.playing ? "border-sky-300 shadow-[0_0_80px_rgb(96_165_250/0.6)]" : "border-white/20"}`}>
-        <Volume2 className={`size-[12vh] ${playback.playing ? "tv-pulse text-sky-300" : "text-neutral-500"}`} />
+    <div className="flex flex-col items-center gap-[3vh]">
+      <div className="flex items-center gap-[3vw]">
+        <Bars playing={playback.playing} side="start" />
+        <div className="relative flex items-center justify-center">
+          {playback.playing && (
+            <>
+              <span className="fb-wave absolute size-[30vh] rounded-full" style={{ border: `0.4vh solid ${ROYAL}` }} />
+              <span className="fb-wave absolute size-[30vh] rounded-full" style={{ border: `0.4vh solid ${ROYAL}`, animationDelay: "0.8s" }} />
+            </>
+          )}
+          <div className="relative flex size-[30vh] items-center justify-center rounded-full transition-all duration-500" style={{ background: playback.playing ? "radial-gradient(circle at 50% 35%, #2f6bff, #12308f 70%)" : "radial-gradient(circle at 50% 35%, #1a2f6e, #0b1a44 70%)", boxShadow: playback.playing ? `0 0 90px ${ROYAL}aa, inset 0 0 0 0.5vh rgb(255 255 255 / 0.25)` : "inset 0 0 0 0.4vh rgb(255 255 255 / 0.1)" }}>
+            <Mic className={`size-[13vh] ${playback.playing ? "text-white" : "text-blue-200/40"}`} strokeWidth={1.6} />
+          </div>
+        </div>
+        <Bars playing={playback.playing} side="end" />
       </div>
-      <div className="flex h-[6vh] items-end gap-[0.4vw]">
-        {Array.from({ length: 24 }, (_, i) => (
-          <span key={i} className={`w-[0.5vw] rounded-full bg-sky-400/70 ${playback.playing ? "fb-eq" : ""}`} style={{ height: playback.playing ? undefined : "15%", animationDelay: `${(i * 0.13) % 1}s` }} />
-        ))}
-      </div>
-      <p className="text-[2vw] font-bold text-neutral-300">{media ? (playback.playing ? "اسمعوا…" : "صوت المعلق") : "استعدوا…"}</p>
+      {playback.playing ? (
+        <p className="flex items-center gap-[0.8vw] rounded-[0.4vw] bg-rose-600 px-[1.4vw] py-[0.6vh] text-[1.8vw] font-black">
+          <span className="tv-pulse size-[1vw] rounded-full bg-white" /> اسمعوا المعلق
+        </p>
+      ) : (
+        <p className="text-[2vw] font-bold text-blue-200/70">{!media ? "استعدوا…" : playback.offset > 0 ? "توقف المقطع" : "صوت معلق"}</p>
+      )}
       {media && <audio key={`${media}-${playback.seq}`} ref={ref} src={`/challenge-media/${media}`} preload="auto" onLoadedMetadata={() => setTick((n) => n + 1)} />}
       {blocked && (
         <button type="button" onClick={() => setTick((n) => n + 1)} className="rounded-full bg-amber-400 px-[2vw] py-[1vh] text-[1.6vw] font-black text-black">

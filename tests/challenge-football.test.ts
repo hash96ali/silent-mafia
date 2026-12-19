@@ -284,6 +284,22 @@ describe("صوت معلق", () => {
   });
 });
 
+describe("بنك: next question", () => {
+  it("puts the next bank question in front of the host after each answer", () => {
+    let s = started(["bank"]);
+    const q = (n: number) => ({ id: `q${n}`, text: `سؤال ${n}`, answer: `جواب ${n}` });
+    s = run(s, sub("bank", { type: "start-turn", next: q(1) }));
+    expect(s.subs.bank.question).toEqual(q(1));
+    s = run(s, sub("bank", { type: "correct", next: q(2) }));
+    expect(s.subs.bank.question).toEqual(q(2));
+    expect(s.subs.bank.usedIds).toEqual(["q1", "q2"]);
+    // The question and answer are for the host only; the TV never gets them.
+    expect(JSON.stringify(footballPublic(s, players))).not.toContain("سؤال 2");
+    s = run(s, sub("bank", { type: "wrong" }));
+    expect(s.subs.bank.question).toBeNull();
+  });
+});
+
 describe("بنك", () => {
   const q = { id: null, text: "سؤال", answer: "جواب" };
 
@@ -302,7 +318,7 @@ describe("بنك", () => {
     s = run(s, sub("bank", { type: "wrong" }));
     expect(s.subs.bank.balance).toBe(0);
     s = run(s, sub("bank", { type: "ask", question: q }));
-    expect(footballPublic(s, players).current).toMatchObject({ question: "سؤال" });
+    expect(footballPublic(s, players).current).not.toHaveProperty("question");
     expect(JSON.stringify(footballPublic(s, players))).not.toContain("جواب");
     expect(s.scores).toEqual([0, 0]); // the internal balance never touches the scoreboard
   });

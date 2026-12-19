@@ -1025,6 +1025,8 @@ function Bank({ view, s, go, offset }: Ctx) {
   const timeUp = b.stage === "running" && secondsLeft(b.timer, now) === 0;
   const outOfQs = b.stage === "running" && (b.asked ?? 0) >= BANK_QUESTIONS;
   const unused = view.content.filter((q) => q.game === "football" && q.sub === "bank" && !b.usedIds.includes(q.id));
+  const nextQ = unused[0] ? { id: unused[0].id, text: unused[0].text, answer: unused[0].answer } : undefined;
+  const afterQ = unused[1];
 
   return (
     <>
@@ -1058,7 +1060,7 @@ function Bank({ view, s, go, offset }: Ctx) {
         </Card>
       )}
       {b.stage === "ready" && (
-        <Btn tone="primary" className="py-4 text-lg" onClick={() => go(sub("bank", { type: "start-turn" }))}>
+        <Btn tone="primary" className="py-4 text-lg" onClick={() => go(sub("bank", { type: "start-turn", next: nextQ }))}>
           <Play className="size-5" /> ابدأ دور {view.teams[team].name} ({BANK_QUESTIONS} سؤال أو {b.turnSec} ثانية)
         </Btn>
       )}
@@ -1074,31 +1076,37 @@ function Bank({ view, s, go, offset }: Ctx) {
             <p className="text-xs text-neutral-400">الصح الجاي يخليه {b.balance === 0 ? 1 : b.balance * 2}</p>
           </div>
           {b.question ? (
-            <div className="mb-3 rounded-xl bg-black/30 p-3">
-              <p className="font-bold text-white">{b.question.text}</p>
-              {b.question.answer && <p className="text-emerald-300">الجواب: {b.question.answer}</p>}
+            <div className="mb-3 rounded-2xl border border-[#2f6bff]/40 bg-[#0a1840] p-5">
+              <p className="mb-1 text-xs font-bold tracking-wide text-blue-300">السؤال {(b.asked ?? 0) + 1}</p>
+              <p className="text-2xl leading-relaxed font-black text-white">{b.question.text}</p>
+              <p className="mt-3 rounded-xl bg-emerald-400/10 px-4 py-2 text-xl font-black text-emerald-300">{b.question.answer ? `الجواب: ${b.question.answer}` : "بدون جواب مكتوب"}</p>
+              {afterQ && !outOfQs && <p className="mt-3 truncate text-xs text-neutral-400">الجاي: {afterQ.text}</p>}
             </div>
           ) : (
-            <div className="mb-3">
-              {unused.length > 0 && (
-                <Btn className="mb-2 w-full" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "ask", question: { id: unused[0].id, text: unused[0].text, answer: unused[0].answer } }))}>
-                  السؤال الجاي من البنك ({unused.length} باقي)
-                </Btn>
-              )}
-              <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("bank", { type: "ask", question: { id: null, text, answer } })), setText(""), setAnswer(""))}>
-                <input className={field} placeholder="سؤال سريع (اختياري)" value={text} onChange={(e) => setText(e.target.value)} />
-                <input className={`${field} w-32`} placeholder="الجواب" value={answer} onChange={(e) => setAnswer(e.target.value)} />
-                <Btn type="submit" disabled={!text.trim() || timeUp || outOfQs}>
-                  اعرض
-                </Btn>
-              </form>
-            </div>
+            !outOfQs && (
+              <div className="mb-3 rounded-2xl border border-dashed border-white/15 p-4">
+                {nextQ ? (
+                  <Btn className="mb-2 w-full" disabled={timeUp} onClick={() => go(sub("bank", { type: "ask", question: nextQ }))}>
+                    اعرض السؤال الجاي من البنك ({unused.length} باقي)
+                  </Btn>
+                ) : (
+                  <p className="mb-2 text-sm text-amber-300">ما فيه أسئلة بنك باقية. أضفها من «بنك الأسئلة» أو اكتب سؤال هنا:</p>
+                )}
+                <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("bank", { type: "ask", question: { id: null, text, answer } })), setText(""), setAnswer(""))}>
+                  <input className={field} placeholder="السؤال" value={text} onChange={(e) => setText(e.target.value)} />
+                  <input className={`${field} w-40`} placeholder="الجواب" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+                  <Btn type="submit" disabled={!text.trim() || timeUp}>
+                    اعرض
+                  </Btn>
+                </form>
+              </div>
+            )
           )}
           <div className="grid grid-cols-3 gap-2">
-            <Btn tone="good" className="py-4 text-lg" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "correct" }))}>
+            <Btn tone="good" className="py-4 text-lg" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "correct", next: nextQ }))}>
               <Check className="size-5" /> صح
             </Btn>
-            <Btn tone="bad" className="py-4 text-lg" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "wrong" }))}>
+            <Btn tone="bad" className="py-4 text-lg" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "wrong", next: nextQ }))}>
               <X className="size-5" /> خطأ
             </Btn>
             <Btn tone="primary" className="py-4 text-lg" disabled={timeUp || b.balance === 0} onClick={() => go(sub("bank", { type: "bank" }))}>

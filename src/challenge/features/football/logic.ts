@@ -1,6 +1,7 @@
 import { makeTimer, pauseTimer, remaining, resetTimer, startTimer } from "../../shared/timer";
 import type { Player, Team, TeamIndex, Timer } from "../../shared/types";
 import type {
+  BankQuestion,
   ActingAction,
   ActingState,
   AuctionAction,
@@ -381,6 +382,14 @@ export const bankTeam = (turnIndex: number): TeamIndex => (turnIndex % 2 === 0 ?
 /** First correct answer makes it 1, then each correct answer doubles it. */
 export const doubled = (balance: number) => (balance === 0 ? 1 : balance * 2);
 
+/** Puts a question in front of the host (and on the TV) and marks a bank question used. */
+function withQuestion(s: BankState, q: BankQuestion | undefined): BankState {
+  const text = cleanText(q?.text, 1000);
+  if (!q || !text) return s;
+  const id = q.id ?? null;
+  return { ...s, question: { id, text, answer: cleanText(q.answer, 300) }, usedIds: id && !s.usedIds.includes(id) ? [...s.usedIds, id] : s.usedIds };
+}
+
 export function reduceBank(s: BankState, a: BankAction, ctx: SubCtx): SubResult<BankState> {
   const team = bankTeam(s.turnIndex);
   const timeUp = s.stage === "running" && remaining(s.timer, ctx.now) <= 0;
@@ -402,15 +411,13 @@ export function reduceBank(s: BankState, a: BankAction, ctx: SubCtx): SubResult<
     }
     case "start-turn":
       if (s.stage !== "ready") return err("الدور بدأ بالفعل.");
-      return okS({ ...s, stage: "running", balance: 0, playerIdx: 0, question: null, asked: 0, timer: startTimer(makeTimer(s.turnSec), ctx.now) });
+      return okS(withQuestion({ ...s, stage: "running", balance: 0, playerIdx: 0, question: null, asked: 0, timer: startTimer(makeTimer(s.turnSec), ctx.now) }, a.next));
     case "ask": {
       if (s.stage !== "running") return err("ابدأ الدور أولًا.");
       if (timeUp) return err("انتهى الوقت.");
       if ((s.asked ?? 0) >= BANK_QUESTIONS) return err(`خلصت الأسئلة الـ${BANK_QUESTIONS}. احفظوا الرصيد أو أنهِ الدور.`);
-      const text = cleanText(a.question?.text, 1000);
-      if (!text) return err("اكتب السؤال.");
-      const id = a.question.id ?? null;
-      return okS({ ...s, question: { id, text, answer: cleanText(a.question.answer, 300) }, usedIds: id && !s.usedIds.includes(id) ? [...s.usedIds, id] : s.usedIds });
+      if (!cleanText(a.question?.text, 1000)) return err("اكتب السؤال.");
+      return okS(withQuestion(s, a.question));
     }
     case "correct":
     case "wrong": {
@@ -420,7 +427,8 @@ export function reduceBank(s: BankState, a: BankAction, ctx: SubCtx): SubResult<
       if (asked > BANK_QUESTIONS) return err(`خلصت الأسئلة الـ${BANK_QUESTIONS}.`);
       // After the last question the clock stops: the team can still bank, then the host ends the turn.
       const timer = asked >= BANK_QUESTIONS ? pauseTimer(s.timer, ctx.now) : s.timer;
-      return okS({ ...s, balance: a.type === "correct" ? doubled(s.balance) : 0, playerIdx: swap(s.playerIdx), question: null, asked, timer });
+      const after: BankState = { ...s, balance: a.type === "correct" ? doubled(s.balance) : 0, playerIdx: swap(s.playerIdx), question: null, asked, timer };
+      return okS(asked < BANK_QUESTIONS ? withQuestion(after, a.next) : after);
     }
     case "bank": {
       if (s.stage !== "running") return err("ابدأ الدور أولًا.");

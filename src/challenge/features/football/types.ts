@@ -163,12 +163,14 @@ export type BankState = {
   asked?: number;
   timer: Timer;
 };
+export type BankQuestion = { id: string | null; text: string; answer: string };
 export type BankAction =
   | { type: "configure"; mode?: BankMode; turnSec?: number }
-  | { type: "start-turn" }
-  | { type: "ask"; question: { id: string | null; text: string; answer: string } }
-  | { type: "correct" }
-  | { type: "wrong" }
+  /** `next` puts the next question from the bank in front of the host straight away. */
+  | { type: "start-turn"; next?: BankQuestion }
+  | { type: "ask"; question: BankQuestion }
+  | { type: "correct"; next?: BankQuestion }
+  | { type: "wrong"; next?: BankQuestion }
   | { type: "bank" }
   | { type: "end-turn" }
   | { type: "next-turn" };

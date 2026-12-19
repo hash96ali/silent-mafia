@@ -247,6 +247,9 @@ body {
   animation: fb-eq 0.9s ease-in-out infinite;
 }
 
+/* صوت معلق: rings spreading from the mic while the clip plays. */
+.fb-wave { animation: fb-ring 1.6s ease-out infinite; }
+
 /* بدون كلام: zoom into the chosen number. */
 .fb-zoom { animation: fb-zoom 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .fb-zoom-ring { animation: fb-ring 1.4s ease-out 0.3s both; }

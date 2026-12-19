@@ -13,7 +13,7 @@ export type FootballSubPublic =
   | { id: "password"; round: number; total: number; stage: string; turnTeam: TeamIndex; turns: number; name: string | null; image: string | null; timer: Timer; result: TeamIndex | null }
   | { id: "auction"; round: number; total: number; stage: string; question: string | null; winner: { team: TeamIndex; bid: number } | null; timer: Timer; result: TeamIndex | null }
   | { id: "commentator"; round: number; total: number; stage: string; media: string | null; playback: Playback; answer: string | null; result: TeamIndex | null }
-  | { id: "bank"; turn: number; total: number; mode: "A" | "B"; team: TeamIndex; stage: string; balance: number; banks: [number, number]; player: string | null; question: string | null; asked: number; timer: Timer }
+  | { id: "bank"; turn: number; total: number; mode: "A" | "B"; team: TeamIndex; stage: string; balance: number; banks: [number, number]; player: string | null; asked: number; timer: Timer }
   | { id: "who"; round: number; total: number; stage: string; clues: string[]; lockUntil: [number | null, number | null]; answer: string | null; result: { team: TeamIndex; points: number } | null }
   | { id: "career"; round: number; total: number; stage: string; stages: string[]; logos: (string | null)[]; stageCount: number; answer: string | null; result: TeamIndex | null; points: number | null };
 
@@ -79,7 +79,7 @@ function subPublic(s: FootballState, id: SubId, name: (id: string) => string): F
       const b = t.bank;
       const team = bankTeam(b.turnIndex);
       const player = s.lineup[team][b.playerIdx];
-      return { id, turn: b.turnIndex + 1, total: bankTurns(b.mode), mode: b.mode, team, stage: b.stage, balance: b.balance, banks: b.banks, player: player ? name(player) : null, question: b.question?.text ?? null, asked: b.asked ?? 0, timer: b.timer };
+      return { id, turn: b.turnIndex + 1, total: bankTurns(b.mode), mode: b.mode, team, stage: b.stage, balance: b.balance, banks: b.banks, player: player ? name(player) : null, asked: b.asked ?? 0, timer: b.timer };
     }
     case "who": {
       const w = t.who;
