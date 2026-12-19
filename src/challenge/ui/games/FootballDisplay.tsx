@@ -474,8 +474,9 @@ function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballS
                 <div key={i} className="flex items-center gap-[0.8vw]">
                   {i > 0 && <span className={`text-[2vw] font-black ${st ? "text-[#5b8cff]" : "text-white/15"}`}>←</span>}
                   <div
-                    className={`flex flex-col items-center justify-center gap-[1vh] rounded-[0.6vw] px-[1vw] py-[1.6vh] ${st ? "tv-pop" : ""}`}
-                    style={{ width: big ? "12vw" : "9vw", background: st ? "linear-gradient(180deg, #13296b, #0b1a44)" : "#081433", borderTop: `0.5vh solid ${st ? ROYAL : "#14254f"}`, boxShadow: st ? `0 20px 40px -20px ${ROYAL}` : "none" }}
+                    key={st ? "on" : "off"}
+                    className={`flex flex-col items-center justify-center gap-[1vh] rounded-[0.6vw] px-[1vw] py-[1.6vh] ${st ? (i === cur.stages.length - 1 && cur.stage !== "over" ? "fb-zoom" : "tv-pop") : ""}`}
+                    style={{ width: big ? "12vw" : "9vw", background: st ? "linear-gradient(180deg, #13296b, #0b1a44)" : "#081433", borderTop: `0.5vh solid ${st ? ROYAL : "#14254f"}`, boxShadow: st ? (i === cur.stages.length - 1 && cur.stage !== "over" ? `0 0 50px ${ROYAL}aa, inset 0 0 0 0.3vh ${ROYAL}` : `0 20px 40px -20px ${ROYAL}`) : "none" }}
                   >
                     <div className={`flex items-center justify-center rounded-[0.5vw] ${big ? "size-[8vw]" : "size-[6vw]"} ${st ? "bg-white" : "bg-white/5"}`}>
                       {st && logo ? (
