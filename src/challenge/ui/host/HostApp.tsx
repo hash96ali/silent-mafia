@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import type { BuiltGameId, GameId } from "../../shared/types";
 import { GAME_NAMES } from "../../shared/types";
 import { call, clearHost, loadHost, saveHost, useHost, type HostCreds } from "../client";
-import { Btn, Card, ConfirmBtn, useErrors } from "../kit";
+import { Btn, Card, ConfirmBtn, field, useErrors } from "../kit";
 import { SinJeemHost } from "../games/SinJeemHost";
 import { ContentPanel } from "./ContentPanel";
 import { TeamsPanel } from "./TeamsPanel";
@@ -25,16 +25,23 @@ const GAME_LIST: { id: GameId; built: boolean; blurb: string }[] = [
 export function HostApp() {
   const [creds, setCreds] = useState<HostCreds | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
-  useEffect(() => setCreds(loadHost()), []);
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setCreds(loadHost());
+    void call<{ passwordRequired: boolean }>("host:info").then((r) => r.ok && setNeedsPassword(r.data.passwordRequired));
+  }, []);
 
-  async function create() {
+  async function create(e?: React.FormEvent) {
+    e?.preventDefault();
     setCreating(true);
-    const res = await call<HostCreds>("host:create");
+    setError(null);
+    const res = await call<HostCreds>("host:create", { password });
     setCreating(false);
-    if (res.ok) {
-      saveHost(res.data);
-      setCreds(res.data);
-    }
+    if (!res.ok) return setError(res.error);
+    saveHost(res.data);
+    setCreds(res.data);
   }
 
   if (creds === undefined) return null;
@@ -43,9 +50,22 @@ export function HostApp() {
       <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[#07070c] p-6 text-center">
         <h1 className="text-4xl font-black text-white">لوحة المقدّم</h1>
         <p className="text-neutral-400">ابدأ جلسة جديدة لفعاليات استراحة التحدي.</p>
-        <Btn tone="primary" className="px-8 py-4 text-lg" onClick={create} disabled={creating}>
-          <Plus className="size-5" /> جلسة جديدة
-        </Btn>
+        <form onSubmit={create} className="flex w-full max-w-xs flex-col gap-3">
+          {needsPassword && (
+            <input
+              type="password"
+              autoComplete="current-password"
+              placeholder="كلمة سر المقدّم"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={`${field} text-center`}
+            />
+          )}
+          <Btn type="submit" tone="primary" className="px-8 py-4 text-lg" disabled={creating || (needsPassword && !password)}>
+            <Plus className="size-5" /> جلسة جديدة
+          </Btn>
+          {error && <p className="text-sm text-rose-400">{error}</p>}
+        </form>
         <Link href="/" className="text-sm text-neutral-500 hover:underline">
           → كل الألعاب
         </Link>

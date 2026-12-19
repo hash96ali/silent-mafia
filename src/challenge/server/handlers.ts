@@ -26,7 +26,9 @@ const room = (role: "host" | "display" | "buzz", code: string) => `${role}:${cod
  * client: the host (full state, all controls), the display (public view
  * only, no controls) and player buzzers (their own button only).
  */
-export function registerChallengeHandlers(io: Server, store: Store): NS {
+export function registerChallengeHandlers(io: Server, store: Store, opts: { hostPassword?: string } = {}): NS {
+  // Online, only someone with the password can start a session (and so edit the question bank).
+  const hostPassword = opts.hostPassword?.trim() || null;
   const ns = io.of("/challenge") as unknown as NS;
 
   async function broadcast(s: ChallengeSession): Promise<void> {
@@ -56,8 +58,15 @@ export function registerChallengeHandlers(io: Server, store: Store): NS {
   }
 
   ns.on("connection", (sock: Sock) => {
-    sock.on("host:create", (ackRaw) => {
+    sock.on("host:info", (ackRaw) => {
+      safe<{ passwordRequired: boolean }>(ackRaw)({ ok: true, data: { passwordRequired: hostPassword !== null } });
+    });
+
+    sock.on("host:create", (p, ackRaw) => {
       const ack = safe<{ code: string; token: string }>(ackRaw);
+      if (hostPassword !== null && (typeof p?.password !== "string" || !sameToken(p.password, hostPassword))) {
+        return ack({ ok: false, error: "كلمة السر غير صحيحة." });
+      }
       const s = createSession(newCode((c) => store.has(c)), Date.now());
       store.put(s);
       ack({ ok: true, data: { code: s.code, token: s.hostToken } });

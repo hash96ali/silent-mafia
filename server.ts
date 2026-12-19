@@ -27,8 +27,9 @@ app.prepare().then(() => {
   });
   registerSocketHandlers(io);
   // Challenge games: own namespace, state saved to CHALLENGE_DATA_DIR (default ./data).
+  // Set CHALLENGE_HOST_PASSWORD online so only the host can start sessions.
   const challengeStore = createStore(process.env.CHALLENGE_DATA_DIR ?? path.join(process.cwd(), "data"));
-  registerChallengeHandlers(io, challengeStore);
+  registerChallengeHandlers(io, challengeStore, { hostPassword: process.env.CHALLENGE_HOST_PASSWORD });
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
     process.once(sig, () => {
       challengeStore.flush();

@@ -23,7 +23,7 @@ Host toggles each role in the lobby. Mafia, Citizen and (optionally) Doctor / De
 
 ## Deploy
 
-`render.yaml` deploys to [Render](https://render.com) as a single Node web service: push the repo to GitHub, then in Render choose **New → Blueprint** and pick the repo. Any host that runs a long-lived Node process with WebSockets works the same way (`npm ci --include=dev && npm run build`, then `npm start`). Serverless hosts such as Vercel won't work, because the game server must stay running.
+`render.yaml` deploys to [Render](https://render.com) as a single always-on Node web service on the paid `0.5c-512mb` plan, with a 1 GB disk at `/var/data` where the challenge games save sessions and the question bank. Push the repo to GitHub, then in Render choose **New → Blueprint** and pick the repo. Set **`CHALLENGE_HOST_PASSWORD`** in the service's Environment settings: anyone who wants to start a session on `/host` needs it. Deploys with a disk have a few seconds of downtime, and games in progress continue afterwards from the saved state. Any host that runs a long-lived Node process with WebSockets works the same way (`npm ci --include=dev && npm run build`, then `npm start`). Serverless hosts such as Vercel won't work, because the game server must stay running.
 
 ## Night order
 

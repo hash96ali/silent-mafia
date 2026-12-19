@@ -107,7 +107,7 @@ describe("host, display and buzzers over sockets", () => {
 
   it("syncs a Sin Jeem round across host, TV and phones, keeping the answer private", async () => {
     const host = open();
-    const created = await call<{ code: string; token: string }>(host, "host:create");
+    const created = await call<{ code: string; token: string }>(host, "host:create", {});
     if (!created.ok) throw new Error(created.error);
     const { code, token } = created.data;
     expect((await call(host, "host:join", { code, token: "wrong" })).ok).toBe(false);
@@ -158,6 +158,20 @@ describe("host, display and buzzers over sockets", () => {
     const first = next<PublicView>(tv2, "display:state");
     await call(tv2, "display:join", { code });
     expect((await first).game?.state.scores).toEqual([0, 1]);
+  });
+
+  it("asks for the host password when one is set", async () => {
+    const http = createServer();
+    const io2 = new Server(http);
+    registerChallengeHandlers(io2, createStore(null), { hostPassword: "سر123" });
+    await new Promise<void>((r) => http.listen(0, r));
+    const s = connect(`http://localhost:${(http.address() as AddressInfo).port}/challenge`, { transports: ["websocket"], forceNew: true });
+    sockets.push(s);
+    expect(await call(s, "host:info")).toEqual({ ok: true, data: { passwordRequired: true } });
+    expect((await call(s, "host:create", {})).ok).toBe(false);
+    expect((await call(s, "host:create", { password: "خطأ" })).ok).toBe(false);
+    expect((await call(s, "host:create", { password: "سر123" })).ok).toBe(true);
+    io2.close();
   });
 
   it("keeps sessions after a server restart", async () => {

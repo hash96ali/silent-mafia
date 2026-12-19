@@ -102,7 +102,8 @@ export type BuzzView = {
 export type Ack<T = undefined> = (res: { ok: true; data: T } | { ok: false; error: string }) => void;
 
 export type ClientToServer = {
-  "host:create": (ack: Ack<{ code: string; token: string }>) => void;
+  "host:info": (ack: Ack<{ passwordRequired: boolean }>) => void;
+  "host:create": (p: { password?: string }, ack: Ack<{ code: string; token: string }>) => void;
   "host:join": (p: { code: string; token: string }, ack: Ack) => void;
   "host:act": (action: SessionAction, ack: Ack) => void;
   "content:save": (q: QuestionDraft, ack: Ack<{ id: string }>) => void;

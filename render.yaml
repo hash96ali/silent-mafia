@@ -1,13 +1,25 @@
 # Render Blueprint: one always-on Node web service (Next.js + Socket.io).
-# Game state is in memory, so keep this at a single instance.
+# Game state is in memory and the challenge games save to the disk below,
+# so keep this at a single instance (a disk only allows one anyway).
 services:
   - type: web
     name: silent-mafia
     runtime: node
-    plan: free
+    # Cheapest paid plan (0.5 CPU, 512 MB): always on, and allows a disk.
+    plan: 0.5c-512mb
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /
+    # Only files under mountPath survive deploys and restarts.
+    disk:
+      name: challenge-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: CHALLENGE_DATA_DIR
+        value: /var/data
+      # Host password for /host. Set its value in the Render dashboard.
+      - key: CHALLENGE_HOST_PASSWORD
+        sync: false
