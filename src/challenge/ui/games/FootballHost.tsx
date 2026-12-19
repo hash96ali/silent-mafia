@@ -1017,8 +1017,6 @@ function Bank({ view, s, go, offset }: Ctx) {
   const team = bankTeam(b.turnIndex);
   const total = bankTurns(b.mode);
   const player = view.players.find((p) => p.id === s.lineup[team][b.playerIdx])?.name;
-  const [text, setText] = useState("");
-  const [answer, setAnswer] = useState("");
   const [sec, setSec] = useState(String(b.turnSec));
   const untouched = b.turnIndex === 0 && b.stage === "ready" && !b.banks[0] && !b.banks[1];
   const now = useNow(b.timer.startedAt !== null, offset);
@@ -1075,33 +1073,30 @@ function Bank({ view, s, go, offset }: Ctx) {
             <p className="text-6xl font-black text-white tabular-nums">{b.balance}</p>
             <p className="text-xs text-neutral-400">الصح الجاي يخليه {b.balance === 0 ? 1 : b.balance * 2}</p>
           </div>
-          {b.question ? (
-            <div className="mb-3 rounded-2xl border border-[#2f6bff]/40 bg-[#0a1840] p-5">
-              <p className="mb-1 text-xs font-bold tracking-wide text-blue-300">السؤال {(b.asked ?? 0) + 1}</p>
-              <p className="text-2xl leading-relaxed font-black text-white">{b.question.text}</p>
-              <p className="mt-3 rounded-xl bg-emerald-400/10 px-4 py-2 text-xl font-black text-emerald-300">{b.question.answer ? `الجواب: ${b.question.answer}` : "بدون جواب مكتوب"}</p>
-              {afterQ && !outOfQs && <p className="mt-3 truncate text-xs text-neutral-400">الجاي: {afterQ.text}</p>}
+          <div className="mb-3 rounded-2xl border border-[#2f6bff]/40 bg-[#0a1840] p-5">
+            <div className="mb-1 flex items-center justify-between text-xs font-bold text-blue-300">
+              <span>السؤال {Math.min((b.asked ?? 0) + 1, BANK_QUESTIONS)}</span>
+              <span className="text-neutral-400">{unused.length} باقي في البنك</span>
             </div>
-          ) : (
-            !outOfQs && (
-              <div className="mb-3 rounded-2xl border border-dashed border-white/15 p-4">
-                {nextQ ? (
-                  <Btn className="mb-2 w-full" disabled={timeUp} onClick={() => go(sub("bank", { type: "ask", question: nextQ }))}>
-                    اعرض السؤال الجاي من البنك ({unused.length} باقي)
-                  </Btn>
-                ) : (
-                  <p className="mb-2 text-sm text-amber-300">ما فيه أسئلة بنك باقية. أضفها من «بنك الأسئلة» أو اكتب سؤال هنا:</p>
-                )}
-                <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("bank", { type: "ask", question: { id: null, text, answer } })), setText(""), setAnswer(""))}>
-                  <input className={field} placeholder="السؤال" value={text} onChange={(e) => setText(e.target.value)} />
-                  <input className={`${field} w-40`} placeholder="الجواب" value={answer} onChange={(e) => setAnswer(e.target.value)} />
-                  <Btn type="submit" disabled={!text.trim() || timeUp}>
-                    اعرض
-                  </Btn>
-                </form>
-              </div>
-            )
-          )}
+            {b.question ? (
+              <>
+                <p className="text-2xl leading-relaxed font-black text-white">{b.question.text}</p>
+                <p className="mt-3 rounded-xl bg-emerald-400/10 px-4 py-2 text-xl font-black text-emerald-300">الجواب: {b.question.answer || "—"}</p>
+                {afterQ && !outOfQs && <p className="mt-3 truncate text-xs text-neutral-400">الجاي: {afterQ.text}</p>}
+              </>
+            ) : outOfQs ? (
+              <p className="py-4 text-center text-lg font-bold text-amber-300">خلصت أسئلة الدور</p>
+            ) : nextQ ? (
+              <Btn className="my-2 w-full py-3" disabled={timeUp} onClick={() => go(sub("bank", { type: "ask", question: nextQ }))}>
+                اعرض السؤال الجاي
+              </Btn>
+            ) : (
+              <>
+                <p className="text-2xl leading-relaxed font-black text-white/25">—</p>
+                <p className="mt-3 rounded-xl bg-white/5 px-4 py-2 text-sm text-neutral-400">ما فيه أسئلة بنك. جهّزها من «بنك الأسئلة» وتطلع هنا مع أجوبتها.</p>
+              </>
+            )}
+          </div>
           <div className="grid grid-cols-3 gap-2">
             <Btn tone="good" className="py-4 text-lg" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "correct", next: nextQ }))}>
               <Check className="size-5" /> صح
