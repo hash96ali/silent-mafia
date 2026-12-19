@@ -2,6 +2,8 @@
  * Challenge games: data shared by the server and the host, display and
  * buzzer pages. Each game's own state lives in its feature folder.
  */
+import type { FootballPublic } from "../features/football/public";
+import type { FootballAction, FootballState } from "../features/football/types";
 import type { SinJeemAction, SinJeemPublic, SinJeemState } from "../features/sin-jeem/types";
 
 export type TeamIndex = 0 | 1;
@@ -28,16 +30,22 @@ export type Question = {
   answer: string;
   hint: string;
   notes: string;
+  /** Clues (من اللاعب؟) or career stages (مسيرة لاعب), in order. */
+  items?: string[];
+  /** An uploaded image or audio clip (its media id). */
+  media?: string | null;
+  /** One image per item, same order as items (club logos for مسيرة لاعب). */
+  itemMedia?: (string | null)[];
   createdAt: number;
 };
 
-export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string };
+export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[] };
 
 /** Game states, keyed by game. Games not built yet have no entry. */
-export type GameStates = { sinJeem: SinJeemState };
+export type GameStates = { sinJeem: SinJeemState; football: FootballState };
 export type BuiltGameId = keyof GameStates;
-export type GameActions = { sinJeem: SinJeemAction };
-export type GamePublics = { sinJeem: SinJeemPublic };
+export type GameActions = { sinJeem: SinJeemAction; football: FootballAction };
+export type GamePublics = { sinJeem: SinJeemPublic; football: FootballPublic };
 
 export type ChallengeSession = {
   code: string;

@@ -1,0 +1,1270 @@
+"use client";
+
+import { ArrowRight, Check, Goal, Minus, Plus, Eye, EyeOff, Flag, Landmark, Mic, MonitorPlay, Pause, Play, RotateCcw, Shuffle, SkipForward, Undo2, Upload, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { BANK_QUESTIONS, actingTeam, bankTeam, careerPoints, bankTurns, subTotal, whoPoints } from "../../features/football/logic";
+import type { FootballAction, FootballState, SubActions, SubId } from "../../features/football/types";
+import { SUB_IDS, SUB_NAMES } from "../../features/football/types";
+import { subBrief } from "../../features/football/rules";
+import { isRunning } from "../../shared/timer";
+import type { HostView, Question, SessionAction, TeamIndex, Timer } from "../../shared/types";
+import { uploadMedia, useNow } from "../client";
+import { FOOTBALL_LOOK as L0, SUB_THEME, type FootballLook } from "./footballTheme";
+import { Btn, Card, ConfirmBtn, TeamDot, field, fmtTime, secondsLeft } from "../kit";
+
+type Run = (a: SessionAction) => Promise<void>;
+type Go = (a: FootballAction) => void;
+type Ctx = { view: HostView; s: FootballState; go: Go; offset: number };
+
+const TEAMS: TeamIndex[] = [0, 1];
+const sub = <K extends SubId>(id: K, action: SubActions[K]): FootballAction => ({ type: "sub", sub: id, action }) as FootballAction;
+
+export function FootballHost({ view, run, offset, onBack }: { view: HostView; run: Run; offset: number; onBack: () => void }) {
+  const L = L0;
+  const s = view.games.football;
+  const go: Go = (action) => void run({ type: "game", game: "football", action });
+  const onScreen = view.activeGame === "football";
+  const live = s.status === "playing" || s.status === "paused";
+
+  return (
+    <div className="flex flex-col gap-5">
+      <header className={`relative overflow-hidden ${L.radius} p-5`} style={L.hero}>
+        <div className="relative flex flex-wrap items-center gap-4">
+          <button type="button" onClick={onBack} className={`flex size-10 items-center justify-center rounded-xl border transition ${L.light ? "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100" : "border-white/10 bg-white/5 text-neutral-200 hover:bg-white/10"}`} title="الألعاب">
+            <ArrowRight className="size-5" />
+          </button>
+          <div className={`flex size-14 items-center justify-center ${L.radius}`} style={L.heroIcon}>
+            <Goal className="size-8" />
+          </div>
+          <div>
+            <h2 className="text-3xl leading-tight font-black" style={{ color: L.title }}>
+              معلومات كورة
+            </h2>
+            <p className="text-sm" style={{ color: "#dbe6ff" }}>
+              {{ setup: "إعداد المباراة", playing: s.current ? `الفقرة الحالية: ${SUB_NAMES[s.current]}` : "اختر الفقرة الجاية", paused: "متوقفة مؤقتًا", finished: "انتهت المباراة" }[s.status]}
+            </p>
+          </div>
+          <div className="ms-auto flex flex-wrap gap-2">
+            <Btn tone={onScreen ? "ghost" : "primary"} disabled={onScreen} onClick={() => run({ type: "display:show", game: "football" })}>
+              <MonitorPlay className="size-4" /> {onScreen ? "معروضة على الشاشة" : "اعرض على الشاشة"}
+            </Btn>
+            {s.status !== "setup" && (
+              <Btn disabled={!view.undoCount.football} onClick={() => run({ type: "game:undo", game: "football" })}>
+                <Undo2 className="size-4" /> تراجع
+              </Btn>
+            )}
+            {s.status === "playing" && (
+              <Btn onClick={() => go({ type: "pause" })}>
+                <Pause className="size-4" /> إيقاف مؤقت
+              </Btn>
+            )}
+            {s.status === "paused" && (
+              <Btn tone="primary" onClick={() => go({ type: "resume" })}>
+                <Play className="size-4" /> استئناف
+              </Btn>
+            )}
+            {live && (
+              <ConfirmBtn ask="إنهاء معلومات كورة الآن وإعلان النتيجة؟" onConfirm={() => go({ type: "finish" })}>
+                <Flag className="size-4" /> إنهاء
+              </ConfirmBtn>
+            )}
+            {s.status !== "setup" && (
+              <ConfirmBtn ask="إعادة ضبط معلومات كورة؟ تُمسح النقاط والجولات لهذه اللعبة فقط." onConfirm={() => run({ type: "game:reset", game: "football" })}>
+                <RotateCcw className="size-4" /> إعادة ضبط
+              </ConfirmBtn>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {s.status === "setup" ? (
+        <Setup view={view} s={s} go={go} L={L} />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+          <div className="flex flex-col gap-4">
+            <Scores view={view} s={s} />
+            {s.status === "finished" ? (
+              <Finished view={view} s={s} />
+            ) : s.current ? (
+              <fieldset disabled={s.status === "paused"} className="flex flex-col gap-4 disabled:opacity-60">
+                {s.briefing ? (
+                  <Briefing s={s} go={go} />
+                ) : (
+                  <>
+                    <SubPanel view={view} s={s} go={go} offset={offset} />
+                    <Btn className="self-start" onClick={() => go({ type: "rules", show: true })}>
+                      <Eye className="size-4" /> اعرض القوانين على الشاشة
+                    </Btn>
+                  </>
+                )}
+              </fieldset>
+            ) : (
+              <SubPicker s={s} go={go} />
+            )}
+          </div>
+          <div className="flex flex-col gap-4">
+            <Progress s={s} />
+            <Card title="السجل">
+              <ol className="flex max-h-80 flex-col-reverse gap-1 overflow-y-auto text-sm">
+                {s.history.map((h, i) => (
+                  <li key={i} className="text-neutral-300">
+                    {h.text}
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------- setup ----------------
+
+function Setup({ view, s, go, L }: { view: HostView; s: FootballState; go: Go; L: FootballLook }) {
+  const toggleSub = (id: SubId) => go({ type: "configure", selected: s.selected.includes(id) ? s.selected.filter((x) => x !== id) : [...s.selected, id] });
+  const togglePlayer = (team: TeamIndex, id: string) => {
+    const lineup: [string[], string[]] = [[...s.lineup[0]], [...s.lineup[1]]];
+    lineup[team] = lineup[team].includes(id) ? lineup[team].filter((x) => x !== id) : [...lineup[team], id];
+    go({ type: "configure", lineup });
+  };
+  const allOn = s.selected.length === SUB_IDS.length;
+  const lineupOk = s.lineup[0].length === 2 && s.lineup[1].length === 2;
+  const ready = s.selected.length > 0 && lineupOk;
+  const rounds = s.selected.reduce((n, id) => n + subTotal(s.subs, id), 0);
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
+      <section>
+        <div className="mb-3 flex items-end justify-between">
+          <div>
+            <h3 className="text-xl font-black" style={{ color: L.title }}>
+              الفقرات
+            </h3>
+            <p className="text-sm" style={{ color: L.muted }}>
+              اختر الفقرات اللي بتنلعب الليلة وعدد جولات كل وحدة.
+            </p>
+          </div>
+          <button type="button" onClick={() => go({ type: "configure", selected: allOn ? [] : [...SUB_IDS] })} className="text-sm font-bold hover:underline" style={{ color: L.link }}>
+            {allOn ? "إلغاء الكل" : "اختيار الكل"}
+          </button>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {SUB_IDS.map((id) => (
+            <SubTile key={id} id={id} s={s} L={L} on={s.selected.includes(id)} onToggle={() => toggleSub(id)} onRounds={(n) => go({ type: "configure", totals: { [id]: n } })} />
+          ))}
+        </ul>
+      </section>
+
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+        <div className={`${L.radius} p-4`} style={L.panel}>
+          <h3 className="mb-1 text-lg font-black" style={{ color: L.title }}>
+            التشكيلة
+          </h3>
+          <p className="mb-4 text-xs" style={{ color: L.muted }}>
+            لاعبين اثنين من كل فريق.
+          </p>
+          {TEAMS.map((t) => {
+            const team = view.teams[t];
+            const roster = view.players.filter((p) => p.team === t);
+            return (
+              <div key={t} className="mb-4 last:mb-0">
+                <div className="mb-2 flex items-center gap-2">
+                  <TeamDot team={team} />
+                  <span className="font-bold" style={{ color: team.color }}>
+                    {team.name}
+                  </span>
+                  <span className="ms-auto flex gap-1">
+                    {[0, 1].map((i) => (
+                      <span key={i} className="h-1.5 w-6 rounded-full" style={{ background: i < s.lineup[t].length ? team.color : L.light ? "#dde4f0" : "rgb(255 255 255 / 0.12)" }} />
+                    ))}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {roster.map((p) => {
+                    const on = s.lineup[t].includes(p.id);
+                    const full = !on && s.lineup[t].length >= 2;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={full}
+                        onClick={() => togglePlayer(t, p.id)}
+                        className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold transition disabled:opacity-30"
+                        style={on ? { borderColor: team.color, background: `${team.color}26`, color: L.title } : L.chipOff}
+                      >
+                        {on && <Check className="size-3.5" style={{ color: team.color }} />}
+                        {p.name}
+                      </button>
+                    );
+                  })}
+                  {!roster.length && <p className="text-xs text-neutral-500">أضف لاعبين من تبويب الفرق.</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className={`${L.radius} p-4`} style={L.panel}>
+          <div className="mb-4 grid grid-cols-2 gap-3 text-center">
+            <div className={`${L.radius} py-3`} style={L.stat}>
+              <p className="text-3xl font-black tabular-nums" style={{ color: L.title }}>
+                {s.selected.length}
+              </p>
+              <p className="text-xs" style={{ color: L.muted }}>
+                فقرات
+              </p>
+            </div>
+            <div className={`${L.radius} py-3`} style={L.stat}>
+              <p className="text-3xl font-black tabular-nums" style={{ color: L.title }}>
+                {rounds}
+              </p>
+              <p className="text-xs" style={{ color: L.muted }}>
+                جولة وأدوار
+              </p>
+            </div>
+          </div>
+          <Btn tone="primary" className="w-full py-3.5 text-base" disabled={!ready} onClick={() => go({ type: "start" })}>
+            <Play className="size-5" /> ابدأ المباراة
+          </Btn>
+          {!ready && <p className="mt-2 text-center text-xs" style={{ color: L.muted }}>{!s.selected.length ? "اختر فقرة وحدة على الأقل." : "اختر لاعبين اثنين من كل فريق."}</p>}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function SubTile({ id, s, L, on, onToggle, onRounds }: { id: SubId; s: FootballState; L: FootballLook; on: boolean; onToggle: () => void; onRounds: (n: number) => void }) {
+  const Icon = SUB_THEME[id].icon;
+  const accent = L.accent(id);
+  const total = subTotal(s.subs, id);
+  const max = id === "acting" ? 20 : 15;
+  const stepBtn = `flex size-7 items-center justify-center rounded-lg disabled:opacity-30 ${L.light ? "text-slate-600 hover:bg-slate-200" : "text-neutral-300 hover:bg-white/10"}`;
+  return (
+    <li className={`group relative flex flex-col ${L.radius} p-4 transition`} style={L.tile(on, accent)}>
+      <button type="button" onClick={onToggle} className={`absolute inset-0 ${L.radius}`} aria-pressed={on} aria-label={SUB_NAMES[id]} />
+      <div className="pointer-events-none flex items-start justify-between">
+        <span className={`flex size-11 items-center justify-center ${L.radius} transition`} style={L.icon(on, accent)}>
+          <Icon className="size-6" />
+        </span>
+        <span className="flex size-6 items-center justify-center rounded-full border-2 transition" style={L.check(on, accent)}>
+          {on && <Check className="size-4" style={{ color: L.checkInk }} strokeWidth={3} />}
+        </span>
+      </div>
+      <h4 className="pointer-events-none mt-3 text-lg font-black" style={{ color: L.tileName(on) }}>
+        {SUB_NAMES[id]}
+      </h4>
+      <p className="pointer-events-none mt-0.5 flex-1 text-xs leading-relaxed" style={{ color: L.tileBlurb(on) }}>
+        {SUB_THEME[id].blurb}
+      </p>
+      <div className={`relative mt-3 flex items-center justify-between ${L.radius} px-2 py-1.5 ${on ? "" : "opacity-40"}`} style={L.stepper}>
+        {id === "bank" ? (
+          <span className="px-1 text-xs" style={{ color: L.muted }}>
+            {s.subs.bank.mode === "A" ? "٣ أدوار لكل فريق" : "دوران لكل فريق"} · تختار عند البداية
+          </span>
+        ) : (
+          <>
+            <button type="button" disabled={!on || total >= max} onClick={() => onRounds(total + 1)} className={stepBtn}>
+              <Plus className="size-4" />
+            </button>
+            <span className="text-sm" style={{ color: L.muted }}>
+              <b className="text-base tabular-nums" style={{ color: L.title }}>
+                {total}
+              </b>{" "}
+              {id === "acting" ? "أدوار" : "جولات"}
+            </span>
+            <button type="button" disabled={!on || total <= 1} onClick={() => onRounds(total - 1)} className={stepBtn}>
+              <Minus className="size-4" />
+            </button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// ---------------- shared pieces ----------------
+
+function Scores({ view, s }: { view: HostView; s: FootballState }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {TEAMS.map((t) => {
+        const team = view.teams[t];
+        return (
+          <div key={t} className="flex items-center gap-4 rounded-lg px-4 py-3" style={{ background: "#0b1a44", boxShadow: `inset 0 -4px 0 ${team.color}` }}>
+            <span className="h-10 w-1.5 rounded-full" style={{ background: team.color }} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-lg font-black text-white">{team.name}</p>
+              <p className="truncate text-xs text-blue-200/60">{s.lineup[t].map((id) => view.players.find((p) => p.id === id)?.name).join(" · ")}</p>
+            </div>
+            <span className="flex h-14 min-w-16 items-center justify-center rounded-md bg-white px-3 text-4xl font-black text-[#0a1840] tabular-nums">{s.scores[t]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Progress({ s }: { s: FootballState }) {
+  return (
+    <Card title="الفئات">
+      <ul className="flex flex-col gap-1.5 text-sm">
+        {s.selected.map((id) => {
+          const done = s.completed.includes(id);
+          const now = s.current === id;
+          return (
+            <li key={id} className={`flex items-center justify-between rounded-lg px-3 py-1.5 ${now ? "bg-[#2f6bff]/20 text-blue-100" : done ? "text-neutral-500 line-through" : "text-neutral-200"}`}>
+              <span className="font-bold">{SUB_NAMES[id]}</span>
+              <span className="text-xs">{now ? "الحين" : done ? "خلصت" : `${subTotal(s.subs, id)} ${id === "acting" || id === "bank" ? "أدوار" : "جولات"}`}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+function SubPicker({ s, go }: { s: FootballState; go: Go }) {
+  const left = s.selected.filter((id) => !s.completed.includes(id));
+  return (
+    <Card title={left.length ? "اختر الفئة الجاية" : "خلصت كل الفئات"}>
+      {left.length ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {left.map((id) => (
+            <Btn key={id} className="justify-between py-4 text-base" disabled={s.status !== "playing"} onClick={() => go({ type: "open", sub: id })}>
+              <span className="font-black">{SUB_NAMES[id]}</span>
+              <span className="text-xs text-neutral-400">{subTotal(s.subs, id)} {id === "acting" || id === "bank" ? "أدوار" : "جولات"}</span>
+            </Btn>
+          ))}
+        </div>
+      ) : (
+        <Btn tone="primary" className="w-full py-3" onClick={() => go({ type: "finish" })}>
+          <Flag className="size-4" /> اعرض النتيجة النهائية
+        </Btn>
+      )}
+    </Card>
+  );
+}
+
+function Finished({ view, s }: { view: HostView; s: FootballState }) {
+  const w = s.scores[0] === s.scores[1] ? null : s.scores[0] > s.scores[1] ? 0 : 1;
+  return (
+    <Card title="انتهت معلومات كورة">
+      <p className="text-3xl font-black text-white">{w === null ? "تعادل!" : `الفائز: ${view.teams[w].name}`}</p>
+      <p className="mt-1 text-neutral-400">يمكنك إعادة ضبط اللعبة لبدء مباراة جديدة.</p>
+    </Card>
+  );
+}
+
+function RoundHead({ title, round, total, unit = "الجولة", aside }: { title: string; round: number; total: number; unit?: string; aside?: ReactNode }) {
+  const id = SUB_IDS.find((x) => SUB_NAMES[x] === title);
+  const Icon = id ? SUB_THEME[id].icon : null;
+  return (
+    <div className="flex flex-wrap items-stretch overflow-hidden rounded-lg" style={{ background: "#0b1a44" }}>
+      <div className="flex items-center gap-2 py-2.5 ps-4 pe-7 text-white" style={{ background: "linear-gradient(180deg, #2f6bff, #1a44c4)", clipPath: "polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)" }}>
+        {Icon && <Icon className="size-5" />}
+        <h3 className="text-lg font-black">{title}</h3>
+      </div>
+      <span className="flex items-center px-4 text-sm font-bold text-blue-100">
+        {unit} {round} من {total}
+      </span>
+      <div className="ms-auto flex items-center px-4 text-sm">{aside}</div>
+    </div>
+  );
+}
+
+function Secret({ title = "خاص بالمقدّم", shown, children }: { title?: string; shown?: boolean; children: ReactNode }) {
+  return (
+    <Card title={title} aside={shown !== undefined && <span className="text-xs text-neutral-400">{shown ? "ظاهر على الشاشة" : "مخفي عن الشاشة"}</span>}>
+      {children}
+    </Card>
+  );
+}
+
+function Countdown({ timer, offset, onOp, label }: { timer: Timer; offset: number; onOp?: (op: "start" | "pause" | "reset") => void; label?: string }) {
+  const now = useNow(timer.startedAt !== null, offset);
+  const left = secondsLeft(timer, now);
+  const running = isRunning(timer, now);
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/30 px-4 py-3">
+      {label && <span className="text-sm text-neutral-400">{label}</span>}
+      <span className={`text-4xl font-black tabular-nums ${left <= 5 && running ? "text-rose-400" : left === 0 ? "text-neutral-500" : "text-white"}`}>{fmtTime(left)}</span>
+      {left === 0 && <span className="text-sm font-bold text-rose-400">انتهى الوقت</span>}
+      {onOp && (
+        <div className="ms-auto flex gap-2">
+          {running ? (
+            <Btn onClick={() => onOp("pause")}>
+              <Pause className="size-4" />
+            </Btn>
+          ) : (
+            <Btn onClick={() => onOp("start")} disabled={left === 0}>
+              <Play className="size-4" />
+            </Btn>
+          )}
+          <Btn onClick={() => onOp("reset")}>
+            <RotateCcw className="size-4" />
+          </Btn>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Items from the question bank for this subcategory, plus "already played" marks. */
+function BankList({ view, subId, used, onPick, render }: { view: HostView; subId: SubId; used: (string | null)[]; onPick: (q: Question) => void; render?: (q: Question) => ReactNode }) {
+  const items = view.content.filter((q) => q.game === "football" && q.sub === subId);
+  if (!items.length) return <p className="mb-3 text-xs text-neutral-500">بنك {SUB_NAMES[subId]} فاضي. تقدر تكتب هنا أو تضيف من تبويب بنك الأسئلة.</p>;
+  return (
+    <ul className="mb-4 flex max-h-56 flex-col gap-1.5 overflow-y-auto">
+      {items.map((q) => (
+        <li key={q.id}>
+          <button type="button" onClick={() => onPick(q)} className={`w-full rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-start text-sm transition hover:border-[#2f6bff] ${used.includes(q.id) ? "opacity-50" : ""}`}>
+            <span className="text-white">{render ? render(q) : q.text}</span>
+            {used.includes(q.id) && <span className="ms-2 text-xs text-neutral-500">(انلعب)</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ResultLine({ view, team, text, points = 1 }: { view: HostView; team: TeamIndex | null; text?: string; points?: number }) {
+  return (
+    <p className="text-xl font-bold" style={{ color: team === null ? "#a3a3a3" : view.teams[team].color }}>
+      {text ?? (team === null ? "ما أحد أخذ نقطة." : `+${points} لـ ${view.teams[team].name}`)}
+    </p>
+  );
+}
+
+function NextBtn({ last, onClick, unit = "الجولة الجاية" }: { last: boolean; onClick: () => void; unit?: string }) {
+  return (
+    <Btn tone="primary" className="mt-4 w-full py-3 text-base" onClick={onClick}>
+      <SkipForward className="size-4" /> {last ? "إنهاء الفئة" : unit}
+    </Btn>
+  );
+}
+
+function TeamButtons({ view, onPick, disabled, label }: { view: HostView; onPick: (t: TeamIndex) => void; disabled?: (t: TeamIndex) => boolean; label: (name: string) => string }) {
+  return (
+    <div className="flex gap-2">
+      {TEAMS.map((t) => (
+        <Btn key={t} tone={t === 0 ? "team0" : "team1"} className="flex-1 py-3" disabled={disabled?.(t)} onClick={() => onPick(t)}>
+          {label(view.teams[t].name)}
+        </Btn>
+      ))}
+    </div>
+  );
+}
+
+function MediaUpload({ accept, onDone, label }: { accept: string; onDone: (id: string) => void; label: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <label className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 px-3 py-2.5 text-sm text-neutral-300 hover:border-[#2f6bff] ${busy ? "opacity-50" : ""}`}>
+      <Upload className="size-4" /> {busy ? "جارٍ الرفع…" : label}
+      <input
+        type="file"
+        accept={accept}
+        className="hidden"
+        disabled={busy}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setBusy(true);
+          setError(null);
+          const res = await uploadMedia(file);
+          setBusy(false);
+          if (res.ok) onDone(res.id);
+          else setError(res.error);
+        }}
+      />
+      {error && <span className="text-rose-400">{error}</span>}
+    </label>
+  );
+}
+
+/** Before a round type starts: its rules are on the TV until the host begins. */
+function Briefing({ s, go }: { s: FootballState; go: Go }) {
+  const id = s.current!;
+  const b = s.subs.bank;
+  const [sec, setSec] = useState(String(b.turnSec));
+  const brief = subBrief(id, { total: subTotal(s.subs, id), bankMode: b.mode, bankSec: b.turnSec });
+  const Icon = SUB_THEME[id].icon;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-stretch overflow-hidden rounded-lg" style={{ background: "#0b1a44" }}>
+        <div className="flex items-center gap-2 py-2.5 ps-4 pe-7 text-white" style={{ background: "linear-gradient(180deg, #2f6bff, #1a44c4)", clipPath: "polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)" }}>
+          <Icon className="size-5" />
+          <h3 className="text-lg font-black">قوانين {SUB_NAMES[id]}</h3>
+        </div>
+        <span className="flex items-center gap-2 px-4 text-sm font-bold text-blue-100">
+          <span className="relative flex size-2.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-75" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-red-500" />
+          </span>
+          معروضة على الشاشة الحين
+        </span>
+        <div className="ms-auto flex flex-wrap items-center gap-1.5 px-4 py-2">
+          {brief.facts.map((f) => (
+            <span key={f} className="rounded-md border border-[#2a4590] bg-[#071233] px-2 py-0.5 text-xs font-bold text-blue-100">
+              {f}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {id === "bank" && (
+        <Card title="إعداد البنك قبل البداية">
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn tone={b.mode === "A" ? "primary" : "ghost"} onClick={() => go(sub("bank", { type: "configure", mode: "A" }))}>
+              3 أدوار لكل فريق
+            </Btn>
+            <Btn tone={b.mode === "B" ? "primary" : "ghost"} onClick={() => go(sub("bank", { type: "configure", mode: "B" }))}>
+              دورين لكل فريق
+            </Btn>
+            <span className="ms-auto flex items-center gap-2 text-sm text-blue-200/70">
+              مدة الدور
+              <input className={`${field} w-20 py-1.5`} type="number" min={10} max={600} value={sec} onChange={(e) => setSec(e.target.value)} onBlur={() => Number(sec) !== b.turnSec && go(sub("bank", { type: "configure", turnSec: Number(sec) }))} />
+              ثانية
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-blue-200/60">أي تغيير هنا يتحدث في القوانين على الشاشة على طول.</p>
+        </Card>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
+        <ol className="flex flex-col gap-2">
+          {brief.rules.map((r, i) => (
+            <li key={i} className="flex items-center gap-3 rounded-lg bg-[#0d1f52] px-3 py-2.5 text-sm font-bold text-white" style={{ borderInlineStart: "4px solid #2f6bff" }}>
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#2f6bff] text-xs font-black">{i + 1}</span>
+              {r}
+            </li>
+          ))}
+        </ol>
+        <div className="self-start overflow-hidden rounded-lg bg-[#0b1a44] ring-1 ring-[#1c2f66]">
+          <p className="bg-gradient-to-b from-[#2f6bff] to-[#1a44c4] px-3 py-2 text-sm font-black text-white">النقاط</p>
+          <ul>
+            {brief.points.map((p, i) => {
+              const [num, ...rest] = p.points.split(" ");
+              return (
+                <li key={i} className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${i ? "border-t border-[#1c2f66]" : ""}`}>
+                  <span className="font-bold text-blue-50">{p.when}</span>
+                  <span className="flex items-center gap-1.5">
+                    {rest.length > 0 && <span className="text-xs text-blue-200">{rest.join(" ")}</span>}
+                    <span dir="ltr" className="min-w-9 rounded bg-white px-1.5 text-center font-black text-[#0a1840]">
+                      {num}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+
+      <p className="flex items-center gap-2 rounded-lg border border-dashed border-[#2a4590] px-3 py-2 text-sm text-blue-200/80">
+        <Mic className="size-4 shrink-0" /> اقرأ القوانين بصوت عالي، وجاوب على أي سؤال قبل البداية.
+      </p>
+
+      <Btn tone="primary" className="w-full py-4 text-lg" onClick={() => go({ type: "rules", show: false })}>
+        <Play className="size-5" /> الكل فاهم، ابدأ الفقرة
+      </Btn>
+    </div>
+  );
+}
+
+// ---------------- subcategories ----------------
+
+function SubPanel(c: Ctx) {
+  switch (c.s.current) {
+    case "habd":
+      return <Habd {...c} />;
+    case "acting":
+      return <Acting {...c} />;
+    case "password":
+      return <Password {...c} />;
+    case "auction":
+      return <Auction {...c} />;
+    case "commentator":
+      return <Commentator {...c} />;
+    case "bank":
+      return <Bank {...c} />;
+    case "who":
+      return <Who {...c} />;
+    case "career":
+      return <Career {...c} />;
+    default:
+      return null;
+  }
+}
+
+function Habd({ view, s, go }: Ctx) {
+  const h = s.subs.habd;
+  const [text, setText] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [est, setEst] = useState<[string, string]>(["", ""]);
+  return (
+    <>
+      <RoundHead title="الهبد" round={h.round} total={h.total} />
+      {h.stage === "pick" && (
+        <Card title="اختر السؤال (الجواب رقم)">
+          <BankList view={view} subId="habd" used={[]} onPick={(q) => go(sub("habd", { type: "load", question: { id: q.id, text: q.text, answer: Number(q.answer), notes: q.notes } }))} render={(q) => `${q.text} (${q.answer})`} />
+          <form className="flex flex-col gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("habd", { type: "load", question: { id: null, text, answer: Number(answer), notes: "" } })), setText(""), setAnswer(""))}>
+            <input className={field} placeholder="السؤال" value={text} onChange={(e) => setText(e.target.value)} />
+            <input className={field} placeholder="الجواب الصحيح (رقم)" inputMode="decimal" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            <Btn type="submit" tone="primary" disabled={!text.trim() || answer.trim() === ""}>
+              حمّل السؤال
+            </Btn>
+          </form>
+        </Card>
+      )}
+      {h.question && (
+        <Secret shown={h.questionShown}>
+          <p className="text-xl font-bold text-white">{h.question.text}</p>
+          <p className="mt-2 text-lg text-emerald-300">الجواب: {h.question.answer}</p>
+          {!h.questionShown && (
+            <Btn className="mt-3" onClick={() => go(sub("habd", { type: "show-question" }))}>
+              <Eye className="size-4" /> اعرض السؤال
+            </Btn>
+          )}
+        </Secret>
+      )}
+      {h.stage === "question" && (
+        <Card title="تقديرات الفريقين">
+          <div className="grid grid-cols-2 gap-3">
+            {TEAMS.map((t) => (
+              <form key={t} className="flex flex-col gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("habd", { type: "estimate", team: t, value: Number(est[t]) })))}>
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <TeamDot team={view.teams[t]} /> {view.teams[t].name}
+                  {h.estimates[t] !== null && <Check className="size-4 text-emerald-400" />}
+                </span>
+                <input className={field} inputMode="decimal" placeholder={h.estimates[t] === null ? "التقدير" : String(h.estimates[t])} value={est[t]} onChange={(e) => setEst(t === 0 ? [e.target.value, est[1]] : [est[0], e.target.value])} />
+                <Btn type="submit" disabled={est[t].trim() === ""}>
+                  سجّل
+                </Btn>
+              </form>
+            ))}
+          </div>
+          <div className="mt-4 flex gap-2">
+            <Btn className="flex-1" disabled={h.estimates.includes(null) || h.estimatesShown} onClick={() => go(sub("habd", { type: "show-estimates" }))}>
+              <Eye className="size-4" /> اعرض التقديرات
+            </Btn>
+            <Btn tone="primary" className="flex-1" disabled={h.estimates.includes(null)} onClick={() => go(sub("habd", { type: "reveal-answer" }))}>
+              اكشف الجواب واحسب
+            </Btn>
+          </div>
+        </Card>
+      )}
+      {h.stage === "revealed" && h.result && (
+        <Card title="النتيجة">
+          {h.result[0] + h.result[1] === 0 ? (
+            <ResultLine view={view} team={null} />
+          ) : (
+            TEAMS.filter((t) => h.result![t] > 0).map((t) => <ResultLine key={t} view={view} team={t} text={`+${h.result![t]} لـ ${view.teams[t].name}${h.result![t] === 2 ? " (بالضبط!)" : ""}`} />)
+          )}
+          <NextBtn last={h.round >= h.total} onClick={() => go(sub("habd", { type: "next-round" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Acting({ view, s, go, offset }: Ctx) {
+  const a = s.subs.acting;
+  const team = actingTeam(a.turn);
+  const [names, setNames] = useState<string[]>(() => Array.from({ length: 10 }, (_, i) => a.list.find((x) => x.num === i + 1)?.name ?? ""));
+  const [editing, setEditing] = useState(a.list.length === 0);
+  return (
+    <>
+      <RoundHead title="التمثيل" round={a.turn} total={a.total} unit="الدور" aside={<span className="font-bold" style={{ color: view.teams[team].color }}>يمثّل: {view.teams[team].name}</span>} />
+      <Card title="قائمة اللاعبين (1 إلى 10)" aside={a.stage === "pick" && <Btn onClick={() => setEditing(!editing)}>{editing ? "إخفاء" : "تعديل"}</Btn>}>
+        {editing && a.stage === "pick" ? (
+          <form className="grid grid-cols-2 gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("acting", { type: "set-list", names })), setEditing(false))}>
+            {names.map((n, i) => (
+              <label key={i} className="flex items-center gap-2 text-sm text-neutral-400">
+                <span className="w-5 text-end">{i + 1}</span>
+                <input className={`${field} py-1.5`} value={n} onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))} />
+              </label>
+            ))}
+            <Btn type="submit" tone="primary" className="col-span-2">
+              احفظ القائمة
+            </Btn>
+          </form>
+        ) : (
+          <p className="text-sm text-neutral-400">
+            {a.list.length} أسماء · انلعب {a.used.length}. الأسماء مخفية هنا عشان ما يشوفها أحد.
+          </p>
+        )}
+      </Card>
+      {(a.stage === "pick" || a.stage === "ready") && (
+        <Btn tone="primary" className="py-3 text-base" onClick={() => go(sub("acting", { type: "draw" }))}>
+          <Shuffle className="size-5" /> {a.current ? "اسحب رقم ثاني" : "اسحب رقم عشوائي"}
+        </Btn>
+      )}
+      {a.current && (
+        <Secret title={`رقم ${a.current.num} (يشوفه الممثل بس)`} shown={a.revealed}>
+          <RevealOnHold text={a.current.name} />
+          {a.stage === "ready" && (
+            <Btn tone="primary" className="mt-3 w-full py-3" onClick={() => go(sub("acting", { type: "start" }))}>
+              <Play className="size-4" /> ابدأ الدقيقة
+            </Btn>
+          )}
+        </Secret>
+      )}
+      {(a.stage === "acting" || a.stage === "steal") && (
+        <Card title={a.stage === "acting" ? `${view.teams[team].name} يحاول` : `فرصة ${view.teams[team === 0 ? 1 : 0].name} (10 ثواني)`}>
+          <Countdown timer={a.timer} offset={offset} onOp={(op) => go(sub("acting", { type: "timer", op }))} />
+          <div className="mt-3 flex gap-2">
+            {a.stage === "acting" ? (
+              <>
+                <Btn tone="good" className="flex-1 py-4 text-lg" onClick={() => go(sub("acting", { type: "correct" }))}>
+                  <Check className="size-5" /> عرفوه
+                </Btn>
+                <Btn tone="bad" className="flex-1 py-4 text-lg" onClick={() => go(sub("acting", { type: "fail" }))}>
+                  <X className="size-5" /> ما عرفوه
+                </Btn>
+              </>
+            ) : (
+              <>
+                <Btn tone="good" className="flex-1 py-4 text-lg" onClick={() => go(sub("acting", { type: "steal", correct: true }))}>
+                  <Check className="size-5" /> الخصم عرفه
+                </Btn>
+                <Btn tone="bad" className="flex-1 py-4 text-lg" onClick={() => go(sub("acting", { type: "steal", correct: false }))}>
+                  <X className="size-5" /> ولا أحد
+                </Btn>
+              </>
+            )}
+          </div>
+        </Card>
+      )}
+      {a.stage === "over" && (
+        <Card title="نهاية الدور">
+          <ResultLine view={view} team={a.result} />
+          <NextBtn last={a.turn >= a.total} unit="الدور الجاي" onClick={() => go(sub("acting", { type: "next-turn" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+/** The secret stays blurred until pressed, so people behind the host can't read it. */
+function RevealOnHold({ text }: { text: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <button type="button" onPointerDown={() => setShow(true)} onPointerUp={() => setShow(false)} onPointerLeave={() => setShow(false)} className="w-full rounded-xl bg-black/40 px-4 py-4 text-center select-none">
+      <span className={`text-3xl font-black text-white transition ${show ? "" : "blur-md"}`}>{text}</span>
+      <span className="mt-1 block text-xs text-neutral-500">اضغط مطولًا عشان تشوف</span>
+    </button>
+  );
+}
+
+function Password({ view, s, go, offset }: Ctx) {
+  const p = s.subs.password;
+  const [name, setName] = useState("");
+  const [image, setImage] = useState<string | null>(null);
+  return (
+    <>
+      <RoundHead title="كلمة السر" round={p.round} total={p.total} aside={p.stage === "playing" && <span className="font-bold" style={{ color: view.teams[p.turnTeam].color }}>الدور: {view.teams[p.turnTeam].name} (المحاولة {p.turns})</span>} />
+      {(p.stage === "pick" || p.stage === "ready") && (
+        <Card title={p.secret ? "غيّر اللاعب" : "اختر اللاعب"}>
+          <BankList view={view} subId="password" used={[]} onPick={(q) => go(sub("password", { type: "load", secret: { id: q.id, name: q.answer || q.text, image: q.media ?? null } }))} render={(q) => `${q.answer || q.text}${q.media ? " 🖼" : ""}`} />
+          <form className="flex flex-col gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("password", { type: "load", secret: { id: null, name, image } })), setName(""), setImage(null))}>
+            <input className={field} placeholder="اسم اللاعب" value={name} onChange={(e) => setName(e.target.value)} />
+            <MediaUpload accept="image/*" label={image ? "تم رفع الصورة ✓" : "ارفع صورة اللاعب"} onDone={setImage} />
+            <Btn type="submit" tone="primary" disabled={!name.trim()}>
+              حمّل اللاعب
+            </Btn>
+          </form>
+        </Card>
+      )}
+      {p.secret && (
+        <Secret shown={p.shown}>
+          <div className="flex items-center gap-4">
+            {p.secret.image && <img src={`/challenge-media/${p.secret.image}`} alt="" className="size-24 rounded-xl object-cover" />}
+            <p className="text-2xl font-black text-white">{p.secret.name}</p>
+          </div>
+          <Btn className="mt-3" onClick={() => go(sub("password", { type: "show", shown: !p.shown }))}>
+            {p.shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {p.shown ? "أخفِ عن الشاشة" : "اعرض على الشاشة"}
+          </Btn>
+        </Secret>
+      )}
+      {p.stage === "ready" && (
+        <Card title="مين يبدأ؟">
+          <TeamButtons view={view} label={(n) => `يبدأ ${n}`} onPick={(t) => go(sub("password", { type: "start", team: t }))} />
+        </Card>
+      )}
+      {p.stage === "playing" && (
+        <Card title="كلمة واحدة لكل دور">
+          <Countdown timer={p.timer} offset={offset} onOp={(op) => go(sub("password", { type: "timer", op }))} />
+          <div className="mt-3 flex gap-2">
+            <Btn tone="good" className="flex-1 py-4 text-lg" onClick={() => go(sub("password", { type: "correct" }))}>
+              <Check className="size-5" /> عرفوه
+            </Btn>
+            <Btn className="flex-1 py-4 text-lg" onClick={() => go(sub("password", { type: "next-turn" }))}>
+              الدور للفريق الثاني
+            </Btn>
+          </div>
+          <ConfirmBtn className="mt-2 w-full" ask="إنهاء الجولة بدون نقاط؟" onConfirm={() => go(sub("password", { type: "end" }))}>
+            إنهاء بدون نقاط
+          </ConfirmBtn>
+        </Card>
+      )}
+      {p.stage === "over" && (
+        <Card title="نهاية الجولة">
+          <ResultLine view={view} team={p.result} />
+          <NextBtn last={p.round >= p.total} onClick={() => go(sub("password", { type: "next-round" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Auction({ view, s, go, offset }: Ctx) {
+  const a = s.subs.auction;
+  const [text, setText] = useState("");
+  const [bid, setBid] = useState("");
+  const [answer, setAnswer] = useState("");
+  const last = a.bids[a.bids.length - 1];
+  const turn: TeamIndex | null = last ? (last.team === 0 ? 1 : 0) : null;
+  return (
+    <>
+      <RoundHead title="المزاد" round={a.round} total={a.total} />
+      {(a.stage === "pick" || (a.stage === "bidding" && !a.bids.length)) && (
+        <Card title={a.question ? "غيّر السؤال" : "اختر السؤال"}>
+          <BankList view={view} subId="auction" used={[]} onPick={(q) => go(sub("auction", { type: "load", question: { id: q.id, text: q.text, notes: q.notes } }))} />
+          <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("auction", { type: "load", question: { id: null, text, notes: "" } })), setText(""))}>
+            <input className={field} placeholder="مثلاً: لاعبين لعبوا لأرسنال" value={text} onChange={(e) => setText(e.target.value)} />
+            <Btn type="submit" tone="primary" disabled={!text.trim()}>
+              حمّل
+            </Btn>
+          </form>
+        </Card>
+      )}
+      {a.question && (
+        <Secret shown={a.questionShown}>
+          <p className="text-xl font-bold text-white">{a.question.text}</p>
+          {!a.questionShown && (
+            <Btn className="mt-3" onClick={() => go(sub("auction", { type: "show-question" }))}>
+              <Eye className="size-4" /> اعرض السؤال
+            </Btn>
+          )}
+        </Secret>
+      )}
+      {a.stage === "bidding" && (
+        <Card title={turn === null ? "أول مزايدة" : `الدور على ${view.teams[turn].name}: يزيد أو ينسحب`}>
+          {a.bids.length > 0 && (
+            <p className="mb-3 flex flex-wrap gap-2 text-sm">
+              {a.bids.map((b, i) => (
+                <span key={i} className="rounded-full px-3 py-1 font-bold text-black" style={{ background: view.teams[b.team].color }}>
+                  {b.amount}
+                </span>
+              ))}
+            </p>
+          )}
+          <input className={`${field} mb-2`} type="number" min={1} max={99} placeholder={last ? `أكثر من ${last.amount}` : "كم إجابة؟"} value={bid} onChange={(e) => setBid(e.target.value)} />
+          <TeamButtons view={view} label={(n) => `${n} يزايد`} disabled={(t) => !bid || (turn !== null && t !== turn)} onPick={(t) => (go(sub("auction", { type: "bid", team: t, amount: Number(bid) })), setBid(""))} />
+          {turn !== null && (
+            <Btn tone="bad" className="mt-2 w-full" onClick={() => go(sub("auction", { type: "withdraw", team: turn }))}>
+              {view.teams[turn].name} ينسحب
+            </Btn>
+          )}
+        </Card>
+      )}
+      {a.winner && a.stage !== "over" && (
+        <Card title={`${view.teams[a.winner.team].name} لازم يجيب ${a.winner.bid} إجابات`}>
+          {a.stage === "won" ? (
+            <Btn tone="primary" className="w-full py-3" onClick={() => go(sub("auction", { type: "start-answering" }))}>
+              <Play className="size-4" /> ابدأ الـ 30 ثانية
+            </Btn>
+          ) : (
+            <>
+              <Countdown timer={a.timer} offset={offset} onOp={(op) => go(sub("auction", { type: "timer", op }))} />
+              <form className="mt-3 flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("auction", { type: "add-answer", text: answer })), setAnswer(""))}>
+                <input className={field} placeholder="إجابة صحيحة" value={answer} onChange={(e) => setAnswer(e.target.value)} autoFocus />
+                <Btn type="submit" tone="good" disabled={!answer.trim()}>
+                  <Check className="size-4" />
+                </Btn>
+              </form>
+              <ol className="mt-3 flex flex-wrap gap-2">
+                {a.answers.map((x, i) => (
+                  <li key={i}>
+                    <button type="button" onClick={() => go(sub("auction", { type: "remove-answer", index: i }))} className="rounded-full bg-emerald-400/15 px-3 py-1 text-sm text-emerald-200 hover:bg-rose-500/20">
+                      {i + 1}. {x} ✕
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 text-lg font-bold text-white">
+                {a.answers.length} / {a.winner.bid}
+              </p>
+              <Btn tone="primary" className="mt-3 w-full py-3" onClick={() => go(sub("auction", { type: "judge" }))}>
+                احسب النتيجة
+              </Btn>
+            </>
+          )}
+        </Card>
+      )}
+      {a.stage === "over" && (
+        <Card title="نهاية الجولة">
+          <ResultLine view={view} team={a.result} />
+          <NextBtn last={a.round >= a.total} onClick={() => go(sub("auction", { type: "next-round" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Commentator({ view, s, go }: Ctx) {
+  const c = s.subs.commentator;
+  const [answer, setAnswer] = useState("");
+  const [media, setMedia] = useState<string | null>(null);
+  return (
+    <>
+      <RoundHead title="صوت معلق" round={c.round} total={c.total} />
+      {c.stage !== "over" && !c.playback.playing && (
+        <Card title={c.clip ? "غيّر المقطع" : "اختر المقطع"}>
+          <BankList view={view} subId="commentator" used={[]} onPick={(q) => q.media && go(sub("commentator", { type: "load", clip: { id: q.id, media: q.media, answer: q.answer || q.text, notes: q.notes } }))} render={(q) => `${q.answer || q.text}${q.media ? " 🔊" : " (بدون صوت)"}`} />
+          <form className="flex flex-col gap-2" onSubmit={(e) => (e.preventDefault(), media && go(sub("commentator", { type: "load", clip: { id: null, media, answer, notes: "" } })), setAnswer(""), setMedia(null))}>
+            <MediaUpload accept="audio/*" label={media ? "تم رفع المقطع ✓" : "ارفع مقطع صوت"} onDone={setMedia} />
+            <input className={field} placeholder="الجواب الصحيح" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            <Btn type="submit" tone="primary" disabled={!media || !answer.trim()}>
+              حمّل المقطع
+            </Btn>
+          </form>
+        </Card>
+      )}
+      {c.clip && (
+        <Secret shown={c.answerShown}>
+          <p className="text-lg text-emerald-300">الجواب: {c.clip.answer}</p>
+          <p className="mt-1 text-xs text-neutral-500">الصوت يشتغل من شاشة العرض.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {c.playback.playing ? (
+              <Btn onClick={() => go(sub("commentator", { type: "pause" }))}>
+                <Pause className="size-4" /> إيقاف
+              </Btn>
+            ) : (
+              <Btn tone="primary" onClick={() => go(sub("commentator", { type: "play" }))}>
+                <Play className="size-4" /> تشغيل
+              </Btn>
+            )}
+            <Btn onClick={() => go(sub("commentator", { type: "replay" }))}>
+              <RotateCcw className="size-4" /> من البداية
+            </Btn>
+            {!c.answerShown && (
+              <Btn onClick={() => go(sub("commentator", { type: "reveal-answer" }))}>
+                <Eye className="size-4" /> اكشف الجواب
+              </Btn>
+            )}
+          </div>
+        </Secret>
+      )}
+      {c.stage === "ready" && (
+        <Card title="مين عرف؟">
+          <TeamButtons view={view} label={(n) => `${n} عرف`} onPick={(t) => go(sub("commentator", { type: "award", team: t }))} />
+          <Btn className="mt-2 w-full" onClick={() => go(sub("commentator", { type: "award", team: null }))}>
+            ولا أحد
+          </Btn>
+        </Card>
+      )}
+      {c.stage === "over" && (
+        <Card title="نهاية الجولة">
+          <ResultLine view={view} team={c.result} />
+          {!c.answerShown && (
+            <Btn className="mt-3" onClick={() => go(sub("commentator", { type: "reveal-answer" }))}>
+              <Eye className="size-4" /> اكشف الجواب
+            </Btn>
+          )}
+          <NextBtn last={c.round >= c.total} onClick={() => go(sub("commentator", { type: "next-round" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Bank({ view, s, go, offset }: Ctx) {
+  const b = s.subs.bank;
+  const team = bankTeam(b.turnIndex);
+  const total = bankTurns(b.mode);
+  const player = view.players.find((p) => p.id === s.lineup[team][b.playerIdx])?.name;
+  const [text, setText] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [sec, setSec] = useState(String(b.turnSec));
+  const untouched = b.turnIndex === 0 && b.stage === "ready" && !b.banks[0] && !b.banks[1];
+  const now = useNow(b.timer.startedAt !== null, offset);
+  const timeUp = b.stage === "running" && secondsLeft(b.timer, now) === 0;
+  const outOfQs = b.stage === "running" && (b.asked ?? 0) >= BANK_QUESTIONS;
+  const unused = view.content.filter((q) => q.game === "football" && q.sub === "bank" && !b.usedIds.includes(q.id));
+
+  return (
+    <>
+      <RoundHead title="بنك" round={b.turnIndex + 1} total={total} unit="الدور" aside={<span className="font-bold" style={{ color: view.teams[team].color }}>{view.teams[team].name}</span>} />
+      <div className="grid grid-cols-2 gap-3">
+        {TEAMS.map((t) => (
+          <div key={t} className="rounded-xl border border-white/10 bg-black/30 p-3 text-center">
+            <p className="text-sm" style={{ color: view.teams[t].color }}>
+              بنك {view.teams[t].name}
+            </p>
+            <p className="text-3xl font-black text-white tabular-nums">{b.banks[t]}</p>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-neutral-500">رصيد البنك يحدد الفائز بالبنك فقط. الفائز ياخذ 3 نقاط في معلومات كورة، والتعادل 3 لكل فريق.</p>
+      {untouched && (
+        <Card title="إعداد البنك">
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn tone={b.mode === "A" ? "primary" : "ghost"} onClick={() => go(sub("bank", { type: "configure", mode: "A" }))}>
+              A: ٣ أدوار لكل فريق
+            </Btn>
+            <Btn tone={b.mode === "B" ? "primary" : "ghost"} onClick={() => go(sub("bank", { type: "configure", mode: "B" }))}>
+              B: دوران لكل فريق
+            </Btn>
+            <span className="ms-auto flex items-center gap-2 text-sm text-neutral-400">
+              مدة الدور
+              <input className={`${field} w-20 py-1.5`} type="number" min={10} max={600} value={sec} onChange={(e) => setSec(e.target.value)} onBlur={() => Number(sec) !== b.turnSec && go(sub("bank", { type: "configure", turnSec: Number(sec) }))} />
+              ث
+            </span>
+          </div>
+        </Card>
+      )}
+      {b.stage === "ready" && (
+        <Btn tone="primary" className="py-4 text-lg" onClick={() => go(sub("bank", { type: "start-turn" }))}>
+          <Play className="size-5" /> ابدأ دور {view.teams[team].name} ({BANK_QUESTIONS} سؤال أو {b.turnSec} ثانية)
+        </Btn>
+      )}
+      {b.stage === "running" && (
+        <Card title={`يجاوب: ${player ?? "—"}`}>
+          <Countdown timer={b.timer} offset={offset} />
+          <p className={`mt-2 text-center text-sm font-bold ${outOfQs ? "text-amber-300" : "text-blue-200"}`}>
+            {outOfQs ? `خلصت الأسئلة الـ${BANK_QUESTIONS}: يقدرون يحفظون، بعدها أنهِ الدور` : `السؤال ${(b.asked ?? 0) + 1} من ${BANK_QUESTIONS}`}
+          </p>
+          <div className="my-4 rounded-2xl bg-[#2f6bff]/10 p-4 text-center">
+            <p className="text-sm text-blue-200">رصيد الجولة</p>
+            <p className="text-6xl font-black text-white tabular-nums">{b.balance}</p>
+            <p className="text-xs text-neutral-400">الصح الجاي يخليه {b.balance === 0 ? 1 : b.balance * 2}</p>
+          </div>
+          {b.question ? (
+            <div className="mb-3 rounded-xl bg-black/30 p-3">
+              <p className="font-bold text-white">{b.question.text}</p>
+              {b.question.answer && <p className="text-emerald-300">الجواب: {b.question.answer}</p>}
+            </div>
+          ) : (
+            <div className="mb-3">
+              {unused.length > 0 && (
+                <Btn className="mb-2 w-full" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "ask", question: { id: unused[0].id, text: unused[0].text, answer: unused[0].answer } }))}>
+                  السؤال الجاي من البنك ({unused.length} باقي)
+                </Btn>
+              )}
+              <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("bank", { type: "ask", question: { id: null, text, answer } })), setText(""), setAnswer(""))}>
+                <input className={field} placeholder="سؤال سريع (اختياري)" value={text} onChange={(e) => setText(e.target.value)} />
+                <input className={`${field} w-32`} placeholder="الجواب" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+                <Btn type="submit" disabled={!text.trim() || timeUp || outOfQs}>
+                  اعرض
+                </Btn>
+              </form>
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            <Btn tone="good" className="py-4 text-lg" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "correct" }))}>
+              <Check className="size-5" /> صح
+            </Btn>
+            <Btn tone="bad" className="py-4 text-lg" disabled={timeUp || outOfQs} onClick={() => go(sub("bank", { type: "wrong" }))}>
+              <X className="size-5" /> خطأ
+            </Btn>
+            <Btn tone="primary" className="py-4 text-lg" disabled={timeUp || b.balance === 0} onClick={() => go(sub("bank", { type: "bank" }))}>
+              <Landmark className="size-5" /> بنك
+            </Btn>
+          </div>
+          <Btn className="mt-3 w-full" tone={timeUp || outOfQs ? "primary" : "ghost"} onClick={() => go(sub("bank", { type: "end-turn" }))}>
+            {timeUp ? "انتهى الوقت: أنهِ الدور" : "إنهاء الدور"}
+          </Btn>
+        </Card>
+      )}
+      {b.stage === "over" && (
+        <Card title="نهاية الدور">
+          <p className="text-lg text-white">
+            بنك {view.teams[team].name}: <b>{b.banks[team]}</b>
+          </p>
+          <NextBtn last={b.turnIndex + 1 >= total} unit="الدور الجاي" onClick={() => go(sub("bank", { type: "next-turn" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Who({ view, s, go, offset }: Ctx) {
+  const w = s.subs.who;
+  const [clues, setClues] = useState(["", "", "", "", ""]);
+  const [answer, setAnswer] = useState("");
+  const now = useNow(w.lockUntil.some((u) => u !== null && u > Date.now() + offset), offset, 500);
+  const locked = (t: TeamIndex) => w.pendingLock[t] || (w.lockUntil[t] !== null && w.lockUntil[t]! > now);
+  return (
+    <>
+      <RoundHead title="من اللاعب؟" round={w.round} total={w.total} aside={w.stage === "playing" && <span className="font-bold text-blue-200">التلميح {w.revealed} = {whoPoints(w.revealed)} نقاط</span>} />
+      {(w.stage === "pick" || w.stage === "ready") && (
+        <Card title={w.item ? "غيّر اللاعب" : "اختر اللاعب"}>
+          <BankList view={view} subId="who" used={[]} onPick={(q) => go(sub("who", { type: "load", item: { id: q.id, clues: q.items ?? [], answer: q.answer || q.text, notes: q.notes } }))} render={(q) => `${q.answer || q.text} (${q.items?.length ?? 0} تلميحات)`} />
+          <form className="flex flex-col gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("who", { type: "load", item: { id: null, clues, answer, notes: "" } })))}>
+            {clues.map((c, i) => (
+              <input key={i} className={field} placeholder={`التلميح ${i + 1}${i === 0 ? " (الأصعب)" : ""}`} value={c} onChange={(e) => setClues(clues.map((x, j) => (j === i ? e.target.value : x)))} />
+            ))}
+            <input className={field} placeholder="اسم اللاعب" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            <Btn type="submit" tone="primary" disabled={clues.some((c) => !c.trim()) || !answer.trim()}>
+              حمّل
+            </Btn>
+          </form>
+        </Card>
+      )}
+      {w.item && (
+        <Secret shown={w.answerShown}>
+          <p className="text-2xl font-black text-white">{w.item.answer}</p>
+          <ol className="mt-2 flex flex-col gap-1 text-sm">
+            {w.item.clues.map((c, i) => (
+              <li key={i} className={i < w.revealed ? "text-white" : "text-neutral-500"}>
+                {i + 1}. {c} {i < w.revealed && <span className="text-emerald-400">(ظاهر)</span>}
+              </li>
+            ))}
+          </ol>
+          {w.stage === "ready" && (
+            <Btn tone="primary" className="mt-3 w-full py-3" onClick={() => go(sub("who", { type: "start" }))}>
+              <Eye className="size-4" /> اكشف التلميح الأول
+            </Btn>
+          )}
+        </Secret>
+      )}
+      {w.stage === "playing" && (
+        <Card title="التخمين">
+          <div className="grid grid-cols-2 gap-3">
+            {TEAMS.map((t) => (
+              <div key={t} className="flex flex-col gap-2">
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  <TeamDot team={view.teams[t]} /> {view.teams[t].name}
+                </span>
+                {locked(t) ? (
+                  <p className="rounded-xl bg-rose-500/15 px-3 py-3 text-center text-sm font-bold text-rose-300">
+                    {w.pendingLock[t] ? "جاوب غلط: ممنوع بعد التلميح الجاي" : `ممنوع ${Math.ceil((w.lockUntil[t]! - now) / 1000)} ث`}
+                  </p>
+                ) : (
+                  <div className="flex gap-2">
+                    <Btn tone="good" className="flex-1" onClick={() => go(sub("who", { type: "guess", team: t, correct: true }))}>
+                      <Check className="size-4" /> صح
+                    </Btn>
+                    <Btn tone="bad" className="flex-1" onClick={() => go(sub("who", { type: "guess", team: t, correct: false }))}>
+                      <X className="size-4" /> غلط
+                    </Btn>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex gap-2">
+            <Btn tone="primary" className="flex-1" disabled={w.revealed >= 5} onClick={() => go(sub("who", { type: "next-clue" }))}>
+              التلميح الجاي ({whoPoints(w.revealed + 1)} نقاط)
+            </Btn>
+            <ConfirmBtn ask="إنهاء الجولة بدون نقاط؟" onConfirm={() => go(sub("who", { type: "end" }))}>
+              بدون نقاط
+            </ConfirmBtn>
+          </div>
+        </Card>
+      )}
+      {w.stage === "over" && (
+        <Card title="نهاية الجولة">
+          <ResultLine view={view} team={w.result?.team ?? null} text={w.result ? `+${w.result.points} لـ ${view.teams[w.result.team].name}` : undefined} />
+          {!w.answerShown && (
+            <Btn className="mt-3" onClick={() => go(sub("who", { type: "reveal-answer" }))}>
+              <Eye className="size-4" /> اكشف اللاعب
+            </Btn>
+          )}
+          <NextBtn last={w.round >= w.total} onClick={() => go(sub("who", { type: "next-round" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Career({ view, s, go }: Ctx) {
+  const c = s.subs.career;
+  const [stages, setStages] = useState("");
+  const [answer, setAnswer] = useState("");
+  return (
+    <>
+      <RoundHead title="مسيرة لاعب" round={c.round} total={c.total} />
+      {(c.stage === "pick" || c.stage === "ready") && (
+        <Card title={c.item ? "غيّر اللاعب" : "اختر اللاعب"}>
+          <BankList view={view} subId="career" used={[]} onPick={(q) => go(sub("career", { type: "load", item: { id: q.id, stages: q.items ?? [], logos: q.itemMedia ?? [], answer: q.answer || q.text, notes: q.notes } }))} render={(q) => `${q.answer || q.text} (${q.items?.length ?? 0} محطات)`} />
+          <form className="flex flex-col gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("career", { type: "load", item: { id: null, stages: stages.split("\n"), answer, notes: "" } })))}>
+            <textarea className={`${field} min-h-28`} placeholder={"محطة في كل سطر، بالترتيب\nمثلاً: سبورتنغ لشبونة (2002)"} value={stages} onChange={(e) => setStages(e.target.value)} />
+            <input className={field} placeholder="اسم اللاعب" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+            <Btn type="submit" tone="primary" disabled={!stages.trim() || !answer.trim()}>
+              حمّل
+            </Btn>
+          </form>
+        </Card>
+      )}
+      {c.item && (
+        <Secret shown={c.answerShown}>
+          <p className="text-2xl font-black text-white">{c.item.answer}</p>
+          <p className="mt-1 text-xs text-blue-200/60">قل المسيرة نادي نادي، واضغط على النادي اللي قلته عشان يطلع شعاره على الشاشة.</p>
+          <ol className="mt-3 flex flex-col gap-1.5">
+            {c.item.stages.map((x, i) => {
+              const shown = c.stage !== "ready" && i < c.revealed;
+              const next = c.stage === "playing" && i === c.revealed;
+              const logo = c.item!.logos?.[i];
+              return (
+                <li key={i}>
+                  <button
+                    type="button"
+                    disabled={!next && !(c.stage === "ready" && i === 0)}
+                    onClick={() => go(sub("career", c.stage === "ready" ? { type: "start" } : { type: "next-stage" }))}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-bold transition ${shown ? "bg-[#2f6bff]/20 text-white" : next || (c.stage === "ready" && i === 0) ? "bg-[#2f6bff] text-white shadow-[0_0_20px_rgb(47_107_255/0.5)] hover:brightness-110" : "bg-black/20 text-neutral-500"}`}
+                  >
+                    <span className="w-5 text-center text-xs opacity-70">{i + 1}</span>
+                    <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/90">
+                      {logo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={`/challenge-media/${logo}`} alt="" className="size-full object-contain p-0.5" />
+                      ) : (
+                        <span className="text-xs text-neutral-400">—</span>
+                      )}
+                    </span>
+                    <span className="flex-1">{x}</span>
+                    {shown ? <Check className="size-4 text-blue-200" /> : next || (c.stage === "ready" && i === 0) ? <span className="flex items-center gap-1 text-xs"><Eye className="size-4" /> اعرض</span> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </Secret>
+      )}
+      {c.stage === "playing" && c.item && (
+        <Card title={`ظاهر ${c.revealed} من ${c.item.stages.length}`}>
+          <p className={`mb-3 rounded-lg px-3 py-2 text-center text-sm font-black ${c.revealed < c.item.stages.length ? "bg-[#2f6bff]/15 text-blue-100" : "bg-black/30 text-neutral-300"}`}>
+            لو عرفوه الحين: {careerPoints(c.revealed, c.item.stages.length) === 2 ? "نقطتين" : "نقطة وحدة"}
+          </p>
+          <Btn className="w-full" disabled={c.revealed >= c.item.stages.length} onClick={() => go(sub("career", { type: "reveal-all" }))}>
+            اكشف كل المحطات
+          </Btn>
+          <div className="mt-3">
+            <TeamButtons view={view} label={(n) => `${n} عرف`} onPick={(t) => go(sub("career", { type: "award", team: t }))} />
+          </div>
+          <ConfirmBtn className="mt-2 w-full" ask="إنهاء الجولة بدون نقاط؟" onConfirm={() => go(sub("career", { type: "award", team: null }))}>
+            ولا أحد
+          </ConfirmBtn>
+        </Card>
+      )}
+      {c.stage === "over" && (
+        <Card title="نهاية الجولة">
+          <ResultLine view={view} team={c.result} points={c.points ?? 1} />
+          {!c.answerShown && (
+            <Btn className="mt-3" onClick={() => go(sub("career", { type: "reveal-answer" }))}>
+              <Eye className="size-4" /> اكشف اللاعب
+            </Btn>
+          )}
+          <NextBtn last={c.round >= c.total} onClick={() => go(sub("career", { type: "next-round" }))} />
+        </Card>
+      )}
+    </>
+  );
+}
+

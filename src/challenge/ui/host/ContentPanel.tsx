@@ -1,29 +1,77 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import type { SubId } from "../../features/football/types";
+import { SUB_NAMES } from "../../features/football/types";
 import type { GameId, HostView, Question, QuestionDraft } from "../../shared/types";
 import { GAME_NAMES } from "../../shared/types";
-import { call } from "../client";
+import { call, uploadMedia } from "../client";
 import { Btn, Card, ConfirmBtn, field, useErrors } from "../kit";
 
 const GAMES = Object.keys(GAME_NAMES) as GameId[];
-const empty = (game: GameId): QuestionDraft => ({ game, sub: null, text: "", answer: "", hint: "", notes: "" });
+const empty = (game: GameId, sub: string | null = null): QuestionDraft => ({ game, sub, text: "", answer: "", hint: "", notes: "", items: sub === "career" ? ["", ""] : [], media: null, itemMedia: [] });
+
+/** Football subcategories that take items from the bank (Acting keeps its own numbered list in the game). */
+const FB_SUBS: SubId[] = ["habd", "password", "auction", "commentator", "bank", "who", "career"];
+/** Where the item is a player to guess, the player's name is the item. */
+const NAMED: SubId[] = ["password", "commentator", "who", "career"];
 
 /** The question bank: questions belong to one game and never mix. */
 export function ContentPanel({ view }: { view: HostView }) {
   const [game, setGame] = useState<GameId>("sinJeem");
+  const [fbSub, setFbSub] = useState<SubId>("habd");
   const [draft, setDraft] = useState<QuestionDraft>(empty("sinJeem"));
+  const [uploading, setUploading] = useState(false);
   const { report, toast } = useErrors();
-  const list = view.content.filter((q) => q.game === game);
+  const football = game === "football";
+  const sub = football ? fbSub : null;
+  const named = football && NAMED.includes(fbSub);
+  const list = view.content.filter((q) => q.game === game && (!football || q.sub === fbSub));
+  const items = draft.items ?? [];
 
   async function save() {
-    const res = await call<{ id: string }>("content:save", { ...draft, game });
+    const d = { ...draft, game, sub, text: named ? draft.answer : draft.text };
+    const res = await call<{ id: string }>("content:save", d);
     report(res);
-    if (res.ok) setDraft(empty(game));
+    if (res.ok) setDraft(empty(game, sub));
   }
 
-  const edit = (q: Question) => setDraft({ id: q.id, game: q.game, sub: q.sub, text: q.text, answer: q.answer, hint: q.hint, notes: q.notes });
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    const res = await uploadMedia(file);
+    setUploading(false);
+    if (!res.ok) return report(res);
+    setDraft((d) => ({ ...d, media: res.id }));
+  }
+
+  const edit = (q: Question) => setDraft({ id: q.id, game: q.game, sub: q.sub, text: q.text, answer: q.answer, hint: q.hint, notes: q.notes, items: q.items ?? [], media: q.media ?? null, itemMedia: q.itemMedia ?? [] });
+  const pics = draft.itemMedia ?? [];
+  const [stageBusy, setStageBusy] = useState<number | null>(null);
+  async function uploadLogo(i: number, file: File | undefined) {
+    if (!file) return;
+    setStageBusy(i);
+    const res = await uploadMedia(file);
+    setStageBusy(null);
+    if (!res.ok) return report(res);
+    setDraft((d) => {
+      const next = [...(d.itemMedia ?? [])];
+      while (next.length <= i) next.push(null);
+      next[i] = res.id;
+      return { ...d, itemMedia: next };
+    });
+  }
+  const setStage = (i: number, v: string) => setDraft((d) => ({ ...d, items: (d.items ?? []).map((x, j) => (j === i ? v : x)) }));
+  const dropStage = (i: number) => setDraft((d) => ({ ...d, items: (d.items ?? []).filter((_, j) => j !== i), itemMedia: (d.itemMedia ?? []).filter((_, j) => j !== i) }));
+  const canSave =
+    !uploading &&
+    stageBusy === null &&
+    (named ? !!draft.answer.trim() : !!draft.text.trim()) &&
+    (!football || fbSub !== "habd" || (draft.answer.trim() !== "" && Number.isFinite(Number(draft.answer)))) &&
+    (!football || fbSub !== "who" || (items.length === 5 && items.every((x) => x.trim()))) &&
+    (!football || fbSub !== "career" || items.filter((x) => x.trim()).length >= 2) &&
+    (!football || fbSub !== "commentator" || !!draft.media);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
@@ -36,7 +84,7 @@ export function ContentPanel({ view }: { view: HostView }) {
               onChange={(e) => {
                 const g = e.target.value as GameId;
                 setGame(g);
-                setDraft(empty(g));
+                setDraft(empty(g, g === "football" ? fbSub : null));
               }}
             >
               {GAMES.map((g) => (
@@ -46,34 +94,107 @@ export function ContentPanel({ view }: { view: HostView }) {
               ))}
             </select>
           </Labeled>
-          <Labeled label="السؤال">
-            <textarea className={`${field} min-h-24`} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
-          </Labeled>
-          <Labeled label="الإجابة الصحيحة">
-            <input className={field} value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
-          </Labeled>
-          <Labeled label="تلميح (اختياري)">
-            <input className={field} value={draft.hint} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} />
-          </Labeled>
+          {football && (
+            <Labeled label="الفئة">
+              <select
+                className={field}
+                value={fbSub}
+                onChange={(e) => {
+                  const s = e.target.value as SubId;
+                  setFbSub(s);
+                  setDraft(empty(game, s));
+                }}
+              >
+                {FB_SUBS.map((s) => (
+                  <option key={s} value={s}>
+                    {SUB_NAMES[s]}
+                  </option>
+                ))}
+              </select>
+            </Labeled>
+          )}
+          {!named && (
+            <Labeled label="السؤال">
+              <textarea className={`${field} min-h-24`} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
+            </Labeled>
+          )}
+          {!(football && fbSub === "auction") && (
+            <Labeled label={named ? "اسم اللاعب" : football && fbSub === "habd" ? "الجواب الصحيح (رقم)" : "الإجابة الصحيحة"}>
+              <input className={field} inputMode={football && fbSub === "habd" ? "decimal" : undefined} value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
+            </Labeled>
+          )}
+          {football && fbSub === "who" && (
+            <Labeled label="5 تلميحات (الأول الأصعب)">
+              <div className="flex flex-col gap-2">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <input key={i} className={field} placeholder={`التلميح ${i + 1} = ${5 - i} نقاط`} value={items[i] ?? ""} onChange={(e) => setDraft({ ...draft, items: [0, 1, 2, 3, 4].map((j) => (j === i ? e.target.value : (items[j] ?? ""))) })} />
+                ))}
+              </div>
+            </Labeled>
+          )}
+          {football && fbSub === "career" && (
+            <Labeled label="المحطات بالترتيب، وشعار كل نادي (اختياري)">
+              <div className="flex flex-col gap-2">
+                {items.map((st, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <span className="w-5 text-center text-xs font-bold text-neutral-500">{i + 1}</span>
+                    <label className="relative flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-white/20 bg-black/20 hover:border-[var(--acc-2,#fbbf24)]" title="شعار النادي">
+                      {pics[i] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={`/challenge-media/${pics[i]}`} alt="" className="size-full object-contain p-0.5" />
+                      ) : (
+                        <ImagePlus className={`size-4 text-neutral-400 ${stageBusy === i ? "animate-pulse" : ""}`} />
+                      )}
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => (void uploadLogo(i, e.target.files?.[0]), (e.target.value = ""))} />
+                    </label>
+                    <input className={field} placeholder={i === 0 ? "مثلاً: سبورتنغ لشبونة (2002)" : "النادي"} value={st} onChange={(e) => setStage(i, e.target.value)} />
+                    {items.length > 2 && (
+                      <button type="button" className="text-neutral-500 hover:text-rose-400" onClick={() => dropStage(i)} title="احذف المحطة">
+                        <X className="size-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {items.length < 15 && (
+                  <Btn onClick={() => setDraft({ ...draft, items: [...items, ""] })}>
+                    <Plus className="size-4" /> أضف محطة
+                  </Btn>
+                )}
+              </div>
+            </Labeled>
+          )}
+          {football && (fbSub === "password" || fbSub === "commentator") && (
+            <Labeled label={fbSub === "password" ? "صورة اللاعب" : "مقطع صوت المعلق"}>
+              <input type="file" accept={fbSub === "password" ? "image/*" : "audio/*"} className="text-sm text-neutral-300" onChange={(e) => void upload(e.target.files?.[0])} />
+              <span className="text-xs text-neutral-500">{uploading ? "جارٍ الرفع…" : draft.media ? "تم الرفع ✓" : fbSub === "commentator" ? "مطلوب" : "اختياري"}</span>
+            </Labeled>
+          )}
+          {!football && (
+            <Labeled label="تلميح (اختياري)">
+              <input className={field} value={draft.hint} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} />
+            </Labeled>
+          )}
           <Labeled label="ملاحظة للمقدّم فقط (اختياري)">
             <input className={field} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
           </Labeled>
           <div className="flex gap-2">
-            <Btn tone="primary" className="flex-1" onClick={save} disabled={!draft.text.trim()}>
-              {draft.id ? "احفظ التعديل" : "أضف السؤال"}
+            <Btn tone="primary" className="flex-1" onClick={save} disabled={!canSave}>
+              {draft.id ? "احفظ التعديل" : "أضف"}
             </Btn>
-            {draft.id && <Btn onClick={() => setDraft(empty(game))}>إلغاء</Btn>}
+            {draft.id && <Btn onClick={() => setDraft(empty(game, sub))}>إلغاء</Btn>}
           </div>
         </div>
       </Card>
 
-      <Card title={`أسئلة ${GAME_NAMES[game]}`} aside={<span className="text-sm text-neutral-400">{list.length} سؤال</span>}>
+      <Card title={football ? `${GAME_NAMES[game]} · ${SUB_NAMES[fbSub]}` : `أسئلة ${GAME_NAMES[game]}`} aside={<span className="text-sm text-neutral-400">{list.length} سؤال</span>}>
         <ul className="flex flex-col gap-2">
           {list.map((q) => (
             <li key={q.id} className="flex items-start gap-3 rounded-xl border border-white/5 bg-black/20 p-3">
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-white">{q.text}</p>
-                <p className="mt-1 text-sm text-emerald-300">{q.answer || "—"}</p>
+                {q.answer && q.answer !== q.text && <p className="mt-1 text-sm text-emerald-300">{q.answer}</p>}
+                {!!q.items?.length && <p className="mt-1 text-xs text-neutral-400">{q.items.join(" ← ")}</p>}
+                {q.media && <p className="mt-1 text-xs text-neutral-400">{q.sub === "commentator" ? "🔊 مقطع صوت" : "🖼 صورة"}</p>}
                 {q.notes && <p className="mt-1 text-xs text-neutral-500">ملاحظة: {q.notes}</p>}
               </div>
               <Btn title="تعديل" onClick={() => edit(q)}>

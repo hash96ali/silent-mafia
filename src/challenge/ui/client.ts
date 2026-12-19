@@ -39,6 +39,24 @@ export function loadHost(): HostCreds | null {
 export const saveHost = (c: HostCreds) => localStorage.setItem(HOST_KEY, JSON.stringify(c));
 export const clearHost = () => localStorage.removeItem(HOST_KEY);
 
+/** Uploads an image or audio clip for the current host session; returns its media id. */
+export async function uploadMedia(file: File): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const creds = loadHost();
+  if (!creds) return { ok: false, error: "الجلسة غير موجودة." };
+  if (file.size > 8 * 1024 * 1024) return { ok: false, error: "الملف أكبر من 8 ميغا." };
+  try {
+    const res = await fetch("/challenge-media", {
+      method: "POST",
+      headers: { "content-type": file.type || "application/octet-stream", "x-challenge-code": creds.code, "x-challenge-token": creds.token },
+      body: file,
+    });
+    const body = (await res.json()) as { id?: string; error?: string };
+    return res.ok && body.id ? { ok: true, id: body.id } : { ok: false, error: body.error ?? "تعذر رفع الملف." };
+  } catch {
+    return { ok: false, error: "تعذر رفع الملف." };
+  }
+}
+
 const buzzKey = (code: string) => `challenge-buzz-${code}`;
 export const loadBuzzPlayer = (code: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(buzzKey(code)));
 export const saveBuzzPlayer = (code: string, id: string) => localStorage.setItem(buzzKey(code), id);

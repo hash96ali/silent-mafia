@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import type { SinJeemPublic } from "../src/challenge/features/sin-jeem/types";
 import type { AddressInfo } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -135,11 +136,11 @@ describe("host, display and buzzers over sockets", () => {
     await act({ type: "game", game: "sinJeem", action: { type: "start" } });
     await act({ type: "game", game: "sinJeem", action: { type: "load", question: { id: null, text: "عاصمة اليابان؟", answer: "طوكيو", notes: "" } } });
 
-    const tvOpen = next<PublicView>(tv, "display:state", (v) => v.game?.state.stage === "buzzing");
+    const tvOpen = next<PublicView>(tv, "display:state", (v) => (v.game?.state as SinJeemPublic | undefined)?.stage === "buzzing");
     const phoneOpen = next<BuzzView>(phoneB, "buzz:state", (v) => v.state === "open");
     await act({ type: "game", game: "sinJeem", action: { type: "open-buzzers" } });
     const shown = await tvOpen;
-    expect(shown.game?.state.question).toBe("عاصمة اليابان؟");
+    expect((shown.game?.state as SinJeemPublic).question).toBe("عاصمة اليابان؟");
     expect(JSON.stringify(shown)).not.toContain("طوكيو");
     await phoneOpen;
 
@@ -152,7 +153,7 @@ describe("host, display and buzzers over sockets", () => {
     const scored = next<PublicView>(tv, "display:state", (v) => v.game?.state.scores[1] === 1);
     await act({ type: "game", game: "sinJeem", action: { type: "judge", correct: true } });
     const after = await scored;
-    expect(after.game?.state.answer).toBe("طوكيو");
+    expect((after.game?.state as SinJeemPublic).answer).toBe("طوكيو");
 
     // A reconnecting TV gets the current state straight away.
     const tv2 = open();

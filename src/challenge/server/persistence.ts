@@ -15,6 +15,9 @@ export interface Persistence {
   writeSessions(changed: ChallengeSession[], all: ChallengeSession[]): Promise<void>;
   deleteSessions(codes: string[]): Promise<void>;
   writeContent(all: Question[]): Promise<void>;
+  /** Uploaded images and audio clips. */
+  writeMedia(id: string, mime: string, data: Buffer): Promise<void>;
+  readMedia(id: string): Promise<{ mime: string; data: Buffer } | null>;
 }
 
 /** Nothing saved (tests). */
@@ -23,6 +26,8 @@ export const noPersistence: Persistence = {
   writeSessions: async () => {},
   deleteSessions: async () => {},
   writeContent: async () => {},
+  writeMedia: async () => {},
+  readMedia: async () => null,
 };
 
 export function filePersistence(dir: string): Persistence {
@@ -45,6 +50,18 @@ export function filePersistence(dir: string): Persistence {
     writeSessions: async (_changed, all) => write("challenge-sessions.json", all),
     deleteSessions: async () => {}, // the next full write leaves them out
     writeContent: async (all) => write("challenge-content.json", all),
+    async writeMedia(id, mime, data) {
+      mkdirSync(path.join(dir, "media"), { recursive: true });
+      writeFileSync(path.join(dir, "media", id), data);
+      writeFileSync(path.join(dir, "media", `${id}.type`), mime);
+    },
+    async readMedia(id) {
+      try {
+        return { data: readFileSync(path.join(dir, "media", id)), mime: readFileSync(path.join(dir, "media", `${id}.type`), "utf8") };
+      } catch {
+        return null;
+      }
+    },
   };
 }
 
@@ -57,6 +74,11 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS challenge_kv (
     key text PRIMARY KEY,
     value jsonb NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS challenge_media (
+    id text PRIMARY KEY,
+    mime text NOT NULL,
+    data bytea NOT NULL
   );
 `;
 
@@ -92,6 +114,15 @@ export function pgPersistence(pool: Pool): Persistence {
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
         [JSON.stringify(all)],
       );
+    },
+    async writeMedia(id, mime, data) {
+      await init();
+      await pool.query("INSERT INTO challenge_media (id, mime, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING", [id, mime, data]);
+    },
+    async readMedia(id) {
+      await init();
+      const r = await pool.query<{ mime: string; data: Buffer }>("SELECT mime, data FROM challenge_media WHERE id = $1", [id]);
+      return r.rows[0] ?? null;
     },
   };
 }

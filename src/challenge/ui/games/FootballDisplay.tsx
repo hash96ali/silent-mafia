@@ -1,0 +1,568 @@
+"use client";
+
+import { Check, Landmark, Lock, Pause, Trophy, Volume2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { FootballPublic, FootballSubPublic } from "../../features/football/public";
+import { SUB_NAMES } from "../../features/football/types";
+import type { PublicView, TeamIndex, Timer } from "../../shared/types";
+import { useNow } from "../client";
+import { fmtTime, secondsLeft } from "../kit";
+import { BANK_QUESTIONS } from "../../features/football/logic";
+import { subBrief } from "../../features/football/rules";
+import { ROYAL, SUB_THEME } from "./footballTheme";
+
+const TEAMS: TeamIndex[] = [0, 1];
+
+/** معلومات كورة on the TV. Everything here comes from the public view, so it holds no secrets. */
+export function FootballDisplay({ view, state: s, offset }: { view: PublicView; state: FootballPublic; offset: number }) {
+  const now = useNow(true, offset, 250);
+  const flash = s.lastAward && now - s.lastAward.at < 1800 ? s.lastAward : null;
+  if (s.status === "finished") return <Victory view={view} s={s} />;
+  const cur = s.current;
+
+  return (
+    <div className="fb-bg relative flex h-full flex-col">
+      <ScoreBug view={view} s={s} cur={cur} />
+
+      <section className="relative flex flex-1 flex-col items-center justify-center gap-[3vh] px-[5vw] text-center">
+        {s.status === "setup" ? <Intro s={s} /> : cur && s.briefing ? <Rules cur={cur} /> : cur ? <SubStage view={view} cur={cur} now={now} offset={offset} /> : <Between s={s} />}
+      </section>
+
+      <footer className={`flex flex-wrap justify-center gap-[0.6vw] px-[3vw] pb-[3vh] ${s.status === "setup" || !cur || s.briefing ? "invisible" : ""}`}>
+        {s.selected.map(({ id }) => {
+          const done = s.completed.includes(id);
+          const on = cur?.id === id;
+          const Icon = SUB_THEME[id].icon;
+          return (
+            <span
+              key={id}
+              className="flex items-center gap-[0.5vw] rounded-[0.4vw] px-[1vw] py-[0.7vh] text-[1.05vw] font-bold transition"
+              style={
+                on
+                  ? { background: ROYAL, color: "#fff", boxShadow: `0 0 30px ${ROYAL}99` }
+                  : done
+                    ? { background: "#0a1638", color: "#4b5b82", borderTop: "3px solid #1b2b5a" }
+                    : { background: "#0d1d4a", color: "#b6c4e6", borderTop: `3px solid ${ROYAL}` }
+              }
+            >
+              {done ? <Check className="size-[1.1vw]" /> : <Icon className="size-[1.1vw]" />} {SUB_NAMES[id]}
+            </span>
+          );
+        })}
+      </footer>
+
+      {flash && <AwardFlash view={view} award={flash.award} key={flash.at} />}
+      {s.status === "paused" && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-black/80">
+          <Pause className="size-[8vw]" />
+          <p className="text-[4vw] font-black">متوقفة مؤقتًا</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function activeTeam(cur: FootballSubPublic | null): TeamIndex | null {
+  if (!cur) return null;
+  if (cur.id === "acting" && (cur.stage === "acting" || cur.stage === "ready")) return cur.team;
+  if (cur.id === "acting" && cur.stage === "steal") return cur.team === 0 ? 1 : 0;
+  if (cur.id === "password" && cur.stage === "playing") return cur.turnTeam;
+  if (cur.id === "bank" && cur.stage !== "over") return cur.team;
+  if (cur.id === "auction" && cur.winner && cur.stage !== "over") return cur.winner.team;
+  return null;
+}
+
+/** The broadcast score bar: team, score, the round in the middle, score, team. */
+function ScoreBug({ view, s, cur }: { view: PublicView; s: FootballPublic; cur: FootballSubPublic | null }) {
+  const active = activeTeam(cur);
+  const Icon = cur ? SUB_THEME[cur.id].icon : null;
+  return (
+    <header className="flex items-stretch justify-center px-[3vw] pt-[3vh]">
+      <TeamSide view={view} s={s} team={0} active={active === 0} />
+      <div className="relative z-10 -mx-[1vw] flex min-w-[24vw] flex-col items-center justify-center px-[3vw] py-[1.2vh] text-center" style={{ background: `linear-gradient(180deg, ${ROYAL}, #1a44c4)`, clipPath: "polygon(6% 0, 94% 0, 100% 100%, 0 100%)" }}>
+        <p className="text-[1vw] font-bold tracking-[0.2em] text-blue-100/90">معلومات كورة</p>
+        <p className="flex items-center gap-[0.6vw] text-[2.2vw] leading-tight font-black">
+          {Icon && <Icon className="size-[2vw]" />}
+          {cur ? SUB_NAMES[cur.id] : s.status === "setup" ? "قبل البداية" : "استراحة"}
+        </p>
+        {cur && (
+          <p className="text-[1.1vw] font-bold text-blue-100">
+            {"turn" in cur ? "الدور" : "الجولة"} {"turn" in cur ? cur.turn : cur.round} من {cur.total}
+          </p>
+        )}
+      </div>
+      <TeamSide view={view} s={s} team={1} active={active === 1} />
+    </header>
+  );
+}
+
+function TeamSide({ view, s, team, active }: { view: PublicView; s: FootballPublic; team: TeamIndex; active: boolean }) {
+  const color = view.teams[team].color;
+  // In RTL the first team sits on the right, so its slant faces the middle (left).
+  const clip = team === 0 ? "polygon(0 0, 100% 0, 100% 100%, 4% 100%)" : "polygon(0 0, 100% 0, 96% 100%, 0 100%)";
+  return (
+    <div
+      className={`flex w-[32vw] items-center gap-[1.5vw] px-[2vw] py-[1.2vh] transition-all ${team === 1 ? "flex-row-reverse" : ""}`}
+      style={{ background: active ? `linear-gradient(180deg, #13296b, #0c1d50)` : "#0a1840", clipPath: clip, boxShadow: active ? `inset 0 -4px 0 ${color}` : `inset 0 -4px 0 ${color}66` }}
+    >
+      <span className="h-[6vh] w-[0.5vw] shrink-0 rounded-full" style={{ background: color, boxShadow: active ? `0 0 20px ${color}` : "none" }} />
+      <div className={`min-w-0 flex-1 ${team === 1 ? "text-end" : ""}`}>
+        <p className="truncate text-[2vw] leading-tight font-black">{view.teams[team].name}</p>
+        <p className="truncate text-[1vw] text-blue-200/70">{s.lineup[team].join(" · ")}</p>
+      </div>
+      <span key={s.scores[team]} className="tv-pop flex h-[8.5vh] min-w-[6vw] items-center justify-center rounded-[0.4vw] bg-white px-[1vw] text-[4.2vw] leading-none font-black text-[#0a1840] tabular-nums">
+        {s.scores[team]}
+      </span>
+    </div>
+  );
+}
+
+function Intro({ s }: { s: FootballPublic }) {
+  return (
+    <>
+      <div className="tv-rise relative px-[5vw] py-[2vh]">
+        <div className="absolute inset-0 -skew-x-12" style={{ background: `linear-gradient(90deg, transparent, ${ROYAL} 15%, #1a44c4 85%, transparent)` }} />
+        <h1 className="relative text-[6vw] leading-tight font-black">معلومات كورة</h1>
+      </div>
+      <p className="text-[1.6vw] font-bold text-blue-200">{s.selected.length} فقرات الليلة</p>
+      <SubGrid ids={s.selected.map((x) => x.id)} done={[]} />
+      <p className="tv-pulse text-[1.5vw] text-blue-200/70">بانتظار المقدّم…</p>
+    </>
+  );
+}
+
+function Between({ s }: { s: FootballPublic }) {
+  const left = s.selected.filter(({ id }) => !s.completed.includes(id));
+  return (
+    <>
+      <p className="text-[1.4vw] font-bold tracking-[0.3em] text-blue-300">{left.length ? "الفقرة الجاية" : "خلصت الفقرات"}</p>
+      <SubGrid ids={s.selected.map((x) => x.id)} done={s.completed} />
+    </>
+  );
+}
+
+/** A round type's rules, shown before it starts so everyone knows them. */
+function Rules({ cur }: { cur: FootballSubPublic }) {
+  const Icon = SUB_THEME[cur.id].icon;
+  const brief = subBrief(cur.id, { total: cur.total, bankMode: cur.id === "bank" ? cur.mode : undefined, bankSec: cur.id === "bank" ? Math.round(cur.timer.durationMs / 1000) : undefined });
+  // Longer rule lists get a little smaller so they still fit on the TV.
+  const dense = brief.rules.length > 3 || brief.points.length > 3;
+  return (
+    <div className={`flex w-full max-w-[86vw] flex-col items-center ${dense ? "gap-[2.4vh]" : "gap-[3.4vh]"}`}>
+      <div className="flex flex-col items-center gap-[1.4vh]">
+        <div className="tv-rise relative flex items-center gap-[1.2vw] px-[4vw] py-[1.2vh]">
+          <div className="absolute inset-0 -skew-x-12" style={{ background: `linear-gradient(90deg, transparent, ${ROYAL} 12%, #1a44c4 88%, transparent)` }} />
+          <Icon className="relative size-[3.8vw]" />
+          <h1 className="relative text-[4.2vw] leading-tight font-black">قوانين {SUB_NAMES[cur.id]}</h1>
+        </div>
+        <div className="flex flex-wrap justify-center gap-[0.8vw]">
+          {brief.facts.map((f, i) => (
+            <span key={f} className="tv-rise rounded-[0.4vw] border px-[1.2vw] py-[0.5vh] text-[1.5vw] font-bold text-blue-100" style={{ animationDelay: `${0.1 + i * 0.06}s`, borderColor: "#2a4590", background: "#0b1a44" }}>
+              {f}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid w-full grid-cols-[1.25fr_1fr] items-start gap-[2vw]">
+        <ol className={`flex flex-col ${dense ? "gap-[1vh]" : "gap-[1.4vh]"}`}>
+          {brief.rules.map((r, i) => (
+            <li key={i} className={`tv-rise flex items-center gap-[1.3vw] rounded-[0.5vw] px-[1.8vw] ${dense ? "py-[1.3vh]" : "py-[2vh]"} text-start`} style={{ animationDelay: `${0.2 + i * 0.1}s`, background: "#0d1f52", borderInlineStart: `0.35vw solid ${ROYAL}` }}>
+              <span className="flex size-[3vw] shrink-0 items-center justify-center rounded-[0.35vw] text-[1.6vw] font-black" style={{ background: ROYAL }}>
+                {i + 1}
+              </span>
+              <span className={`${dense ? "text-[1.8vw]" : "text-[2.1vw]"} leading-snug font-bold`}>{r}</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="tv-rise overflow-hidden rounded-[0.6vw]" style={{ animationDelay: "0.35s", background: "#0b1a44", boxShadow: `0 0 0 1px #1c2f66, 0 30px 60px -30px ${ROYAL}88` }}>
+          <p className="px-[1.6vw] py-[1.4vh] text-[1.8vw] font-black" style={{ background: `linear-gradient(180deg, ${ROYAL}, #1a44c4)` }}>
+            النقاط
+          </p>
+          <ul className="flex flex-col">
+            {brief.points.map((p, i) => {
+              const [num, ...rest] = p.points.split(" ");
+              return (
+                <li key={i} className={`flex items-center justify-between gap-[1vw] px-[1.8vw] ${brief.points.length > 3 ? "py-[1vh]" : "py-[2.1vh]"}`} style={{ borderTop: i ? "1px solid #1c2f66" : "none" }}>
+                  <span className="text-[1.9vw] font-bold text-blue-50">{p.when}</span>
+                  <span className="flex shrink-0 items-baseline gap-[0.5vw]">
+                    {rest.length > 0 && <span className="text-[1.3vw] font-bold text-blue-200">{rest.join(" ")}</span>}
+                    <span dir="ltr" className="flex min-w-[5vw] items-center justify-center rounded-[0.35vw] bg-white px-[0.8vw] text-[2.6vw] leading-[1.3] font-black text-[#0a1840] tabular-nums">
+                      {num}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+
+      <p className="tv-pulse text-[1.5vw] text-blue-200/70">نبدأ بعد شوي…</p>
+    </div>
+  );
+}
+
+function SubGrid({ ids, done }: { ids: FootballPublic["selected"][number]["id"][]; done: string[] }) {
+  return (
+    <div className="grid max-w-[86vw] grid-cols-4 gap-[1.2vw]">
+      {ids.map((id, i) => {
+        const Icon = SUB_THEME[id].icon;
+        const over = done.includes(id);
+        return (
+          <div
+            key={id}
+            className="tv-rise flex items-center gap-[1vw] rounded-[0.5vw] px-[1.4vw] py-[1.6vh] text-start"
+            style={{ animationDelay: `${i * 0.06}s`, background: over ? "#0a1638" : "#0d1f52", borderTop: `4px solid ${over ? "#1b2b5a" : ROYAL}`, opacity: over ? 0.5 : 1 }}
+          >
+            <span className="flex size-[3.6vw] shrink-0 items-center justify-center rounded-[0.4vw]" style={{ background: over ? "#132554" : ROYAL }}>
+              {over ? <Check className="size-[2vw]" /> : <Icon className="size-[2vw]" />}
+            </span>
+            <span className="text-[1.7vw] font-black">{SUB_NAMES[id]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------- per subcategory ----------------
+
+function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballSubPublic; now: number; offset: number }) {
+  switch (cur.id) {
+    case "habd":
+      return (
+        <>
+          <Big text={cur.question} wait="استعدوا للسؤال…" />
+          {cur.estimates && (
+            <div className="flex gap-[3vw]">
+              {TEAMS.map((t) => (
+                <Chip key={t} color={view.teams[t].color} label={view.teams[t].name} value={String(cur.estimates![t] ?? "—")} big />
+              ))}
+            </div>
+          )}
+          {cur.answer !== null && <Answer label="الجواب الصحيح" text={cur.answer.toLocaleString("en-US")} />}
+          {cur.result && <Result view={view} award={cur.result} />}
+        </>
+      );
+    case "acting":
+      return (
+        <>
+          <TeamBanner view={view} team={cur.stage === "steal" ? (cur.team === 0 ? 1 : 0) : cur.team} text={cur.stage === "steal" ? "فرصة الخصم!" : "يمثّل"} />
+          {cur.number !== null ? (
+            <div className="tv-pop flex size-[22vh] items-center justify-center rounded-full border-4 border-sky-300 bg-sky-400/15 text-[12vh] font-black shadow-[0_0_60px_rgb(96_165_250/0.5)]">{cur.number}</div>
+          ) : (
+            <p className="tv-pulse text-[2.6vw] text-neutral-300">سحب رقم اللاعب…</p>
+          )}
+          <p className="text-[1.3vw] text-neutral-400">بدون كلام، بدون تحريك شفايف، بدون أرقام بالأصابع</p>
+          {(cur.stage === "acting" || cur.stage === "steal") && <Clock timer={cur.timer} now={now} />}
+          {cur.name && <Answer label="اللاعب" text={cur.name} />}
+          {cur.stage === "over" && <Result view={view} team={cur.result} />}
+        </>
+      );
+    case "password":
+      return (
+        <>
+          {cur.stage === "playing" && <TeamBanner view={view} team={cur.turnTeam} text={`كلمة وحدة · المحاولة ${cur.turns}`} />}
+          {cur.stage === "ready" && <p className="tv-pulse text-[2.6vw] text-neutral-300">اللاعب جاهز…</p>}
+          {cur.stage === "pick" && <p className="tv-pulse text-[2.6vw] text-neutral-300">استعدوا…</p>}
+          {cur.stage === "playing" && <Clock timer={cur.timer} now={now} />}
+          {cur.image && <img src={`/challenge-media/${cur.image}`} alt="" className="tv-pop max-h-[34vh] rounded-[2vw] border-4 border-sky-300 object-contain shadow-[0_0_60px_rgb(96_165_250/0.4)]" />}
+          {cur.name && <Answer label="اللاعب" text={cur.name} />}
+          {cur.stage === "over" && <Result view={view} team={cur.result} />}
+        </>
+      );
+    case "auction":
+      return (
+        <>
+          <Big text={cur.question} wait="استعدوا للمزاد…" />
+          {cur.bids.length > 0 && !cur.winner && (
+            <div className="flex items-end gap-[1.2vw]">
+              {cur.bids.map((b, i) => (
+                <span key={i} className={`tv-pop rounded-[1vw] px-[1.6vw] py-[1vh] font-black text-black ${i === cur.bids.length - 1 ? "text-[4vw]" : "text-[2vw] opacity-60"}`} style={{ background: view.teams[b.team].color }}>
+                  {b.amount}
+                </span>
+              ))}
+            </div>
+          )}
+          {cur.winner && (
+            <>
+              <TeamBanner view={view} team={cur.winner.team} text={`لازم يجيب ${cur.winner.bid}`} />
+              {cur.stage === "answering" && <Clock timer={cur.timer} now={now} />}
+              <p className="text-[5vw] font-black tabular-nums">
+                {cur.answers.length} <span className="text-neutral-500">/ {cur.winner.bid}</span>
+              </p>
+              <div className="flex max-w-[80vw] flex-wrap justify-center gap-[0.8vw]">
+                {cur.answers.map((a, i) => (
+                  <span key={i} className="tv-pop rounded-full bg-sky-400/20 px-[1.2vw] py-[0.5vh] text-[1.5vw] font-bold text-sky-100">
+                    {a}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+          {cur.stage === "over" && <Result view={view} team={cur.result} />}
+        </>
+      );
+    case "commentator":
+      return (
+        <>
+          <AudioPlayer media={cur.media} playback={cur.playback} offset={offset} />
+          {cur.answer && <Answer label="الجواب" text={cur.answer} />}
+          {cur.stage === "over" && <Result view={view} team={cur.result} />}
+        </>
+      );
+    case "bank":
+      return (
+        <>
+          <TeamBanner view={view} team={cur.team} text={cur.player ? `يجاوب: ${cur.player}` : "البنك"} />
+          {cur.stage === "running" && (
+            <div className="flex items-center gap-[2vw]">
+              <Clock timer={cur.timer} now={now} />
+              <span className="rounded-[0.5vw] bg-[#0b1a44] px-[1.6vw] py-[1vh] text-[1.8vw] font-black text-blue-100">
+                {cur.asked >= BANK_QUESTIONS ? "خلصت الأسئلة" : `السؤال ${cur.asked + 1} من ${BANK_QUESTIONS}`}
+              </span>
+            </div>
+          )}
+          {cur.question && <p className="max-w-[80vw] text-[3vw] leading-snug font-black">{cur.question}</p>}
+          <div className="flex items-center gap-[3vw]">
+            <div className="rounded-[2vw] border-2 border-amber-300/60 bg-amber-400/10 px-[3vw] py-[2vh]">
+              <p className="text-[1.4vw] text-amber-200">رصيد الجولة</p>
+              <p key={cur.balance} className="tv-pop text-[6vw] leading-none font-black tabular-nums">
+                {cur.balance}
+              </p>
+            </div>
+            {TEAMS.map((t) => (
+              <Chip key={t} color={view.teams[t].color} label={<span className="flex items-center gap-1"><Landmark className="size-[1.2vw]" /> {view.teams[t].name}</span>} value={String(cur.banks[t])} />
+            ))}
+          </div>
+          <p className="text-[1.1vw] text-neutral-500">
+            الدور {cur.turn} من {cur.total} · الفائز بالبنك ياخذ 3 نقاط
+          </p>
+        </>
+      );
+    case "who":
+      return (
+        <>
+          <div className="flex w-full max-w-[80vw] flex-col gap-[1.4vh]">
+            {[0, 1, 2, 3, 4].map((i) => {
+              const clue = cur.clues[i];
+              return (
+                <div key={i} className={`flex items-center gap-[1.5vw] rounded-[1.2vw] border-2 px-[2vw] py-[1.4vh] text-start ${clue ? "tv-rise border-sky-400/50 bg-sky-400/10" : "border-white/10 bg-white/[0.03]"}`}>
+                  <span className="w-[4vw] shrink-0 text-center text-[1.6vw] font-black text-amber-300">{5 - i}</span>
+                  <span className={`text-[2vw] font-bold ${clue ? "" : "text-neutral-600"}`}>{clue ?? "؟"}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex gap-[2vw]">
+            {TEAMS.map((t) => {
+              const until = cur.lockUntil[t];
+              const left = until ? Math.ceil((until - now) / 1000) : 0;
+              return left > 0 && cur.stage === "playing" ? (
+                <span key={t} className="flex items-center gap-[0.6vw] rounded-full bg-rose-500/20 px-[1.4vw] py-[0.6vh] text-[1.4vw] font-bold text-rose-200">
+                  <Lock className="size-[1.4vw]" /> {view.teams[t].name} ممنوع {left}
+                </span>
+              ) : null;
+            })}
+          </div>
+          {cur.answer && <Answer label="اللاعب" text={cur.answer} />}
+          {cur.result && <Result view={view} team={cur.result.team} points={cur.result.points} />}
+        </>
+      );
+    case "career": {
+      const n = Math.max(cur.stageCount, 1);
+      const big = n <= 6;
+      return (
+        <>
+          <div className="flex max-w-[92vw] flex-wrap items-stretch justify-center gap-[0.8vw]">
+            {Array.from({ length: n }, (_, i) => {
+              const st = cur.stages[i];
+              const logo = cur.logos[i];
+              return (
+                <div key={i} className="flex items-center gap-[0.8vw]">
+                  {i > 0 && <span className={`text-[2vw] font-black ${st ? "text-[#5b8cff]" : "text-white/15"}`}>←</span>}
+                  <div
+                    className={`flex flex-col items-center justify-center gap-[1vh] rounded-[0.6vw] px-[1vw] py-[1.6vh] ${st ? "tv-pop" : ""}`}
+                    style={{ width: big ? "12vw" : "9vw", background: st ? "linear-gradient(180deg, #13296b, #0b1a44)" : "#081433", borderTop: `0.5vh solid ${st ? ROYAL : "#14254f"}`, boxShadow: st ? `0 20px 40px -20px ${ROYAL}` : "none" }}
+                  >
+                    <div className={`flex items-center justify-center rounded-[0.5vw] ${big ? "size-[8vw]" : "size-[6vw]"} ${st ? "bg-white" : "bg-white/5"}`}>
+                      {st && logo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={`/challenge-media/${logo}`} alt="" className="size-full object-contain p-[0.6vw]" />
+                      ) : (
+                        <span className={`font-black ${big ? "text-[4vw]" : "text-[3vw]"} ${st ? "text-[#0a1840]" : "text-white/20"}`}>{st ? i + 1 : "؟"}</span>
+                      )}
+                    </div>
+                    <span className={`text-center leading-tight font-black ${big ? "text-[1.4vw]" : "text-[1.1vw]"} ${st ? "text-white" : "text-white/20"}`}>{st ?? `المحطة ${i + 1}`}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {cur.stage === "pick" && <p className="tv-pulse text-[2.6vw] text-neutral-300">استعدوا…</p>}
+          {cur.stage === "playing" && (
+            <p className="rounded-[0.5vw] bg-[#0b1a44] px-[2vw] py-[1vh] text-[1.7vw] font-black text-blue-100">
+              {cur.stages.length < cur.stageCount ? "عرفتوه قبل آخر محطة؟ نقطتين" : "كل المحطات ظاهرة: نقطة وحدة"}
+            </p>
+          )}
+          {cur.answer && <Answer label="اللاعب" text={cur.answer} />}
+          {cur.stage === "over" && <Result view={view} team={cur.result} points={cur.points ?? 1} />}
+        </>
+      );
+    }
+  }
+}
+
+// ---------------- pieces ----------------
+
+function Big({ text, wait }: { text: string | null; wait: string }) {
+  return text ? (
+    <div key={text} className="tv-rise max-w-[85vw] rounded-[0.6vw] px-[3vw] py-[3vh]" style={{ background: "linear-gradient(180deg, #102560, #0b1a44)", borderTop: `0.5vh solid ${ROYAL}`, boxShadow: "0 30px 60px -30px rgb(0 0 0 / 0.8)" }}>
+      <p className="text-[3.4vw] leading-snug font-black">{text}</p>
+    </div>
+  ) : (
+    <p className="tv-pulse text-[2.6vw] font-bold text-blue-200/70">{wait}</p>
+  );
+}
+
+function Answer({ label, text }: { label: string; text: string }) {
+  return (
+    <div key={text} className="tv-pop flex items-stretch overflow-hidden rounded-[0.5vw]" style={{ boxShadow: `0 0 50px ${ROYAL}66` }}>
+      <span className="flex items-center px-[2vw] text-[1.5vw] font-bold" style={{ background: "#0a1840", color: "#9fb6ff" }}>
+        {label}
+      </span>
+      <span className="px-[3vw] py-[1.4vh] text-[3.4vw] leading-tight font-black" style={{ background: `linear-gradient(180deg, ${ROYAL}, #1a44c4)` }}>
+        {text}
+      </span>
+    </div>
+  );
+}
+
+function Chip({ color, label, value, big }: { color: string; label: ReactNode; value: string; big?: boolean }) {
+  return (
+    <div className="tv-pop flex min-w-[18vw] flex-col items-center gap-[1vh] rounded-[0.5vw] px-[2vw] pt-[1.4vh] pb-[1.8vh]" style={{ background: "#0b1a44", borderTop: `0.6vh solid ${color}` }}>
+      <p className="text-[1.5vw] font-black" style={{ color }}>
+        {label}
+      </p>
+      <p className={`${big ? "text-[4.4vw]" : "text-[3.2vw]"} flex min-w-[10vw] items-center justify-center rounded-[0.4vw] bg-white px-[1.5vw] leading-[1.25] font-black text-[#0a1840] tabular-nums`}>{value}</p>
+    </div>
+  );
+}
+
+function TeamBanner({ view, team, text }: { view: PublicView; team: TeamIndex; text: string }) {
+  const color = view.teams[team].color;
+  return (
+    <div key={`${team}-${text}`} className="tv-pop px-[3.5vw] py-[1.2vh] text-[2.2vw] font-black text-[#0a1840]" style={{ background: color, clipPath: "polygon(3% 0, 100% 0, 97% 100%, 0 100%)", boxShadow: `0 0 50px ${color}` }}>
+      {view.teams[team].name} · {text}
+    </div>
+  );
+}
+
+function Result({ view, team, award, points = 1 }: { view: PublicView; team?: TeamIndex | null; award?: [number, number]; points?: number }) {
+  const a: [number, number] = award ?? (team === 0 ? [points, 0] : team === 1 ? [0, points] : [0, 0]);
+  if (!a[0] && !a[1]) return <p className="tv-rise rounded-[0.5vw] bg-[#0b1a44] px-[2.5vw] py-[1vh] text-[2vw] font-bold text-blue-200/70">ما أحد أخذ نقطة</p>;
+  return (
+    <div className="tv-rise flex gap-[1.5vw]">
+      {TEAMS.filter((t) => a[t] > 0).map((t) => (
+        <span key={t} className="flex items-stretch overflow-hidden rounded-[0.5vw] text-[2.2vw] font-black">
+          <span dir="ltr" className="flex items-center bg-white px-[1.4vw] text-[#0a1840]">+{a[t]}</span>
+          <span className="px-[1.8vw] py-[0.8vh] text-[#0a1840]" style={{ background: view.teams[t].color }}>
+            {view.teams[t].name}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Clock({ timer, now }: { timer: Timer; now: number }) {
+  const sec = secondsLeft(timer, now);
+  const total = timer.durationMs / 1000;
+  const r = 46;
+  const c = 2 * Math.PI * r;
+  const frac = total > 0 ? Math.max(0, Math.min(1, sec / total)) : 0;
+  const danger = sec <= 5;
+  return (
+    <div className="relative size-[15vh]">
+      <svg viewBox="0 0 100 100" className="size-full -rotate-90">
+        <circle cx="50" cy="50" r={r} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="7" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={danger ? "#f43f5e" : ROYAL} strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />
+      </svg>
+      <span className={`absolute inset-0 flex items-center justify-center text-[5vh] font-black tabular-nums ${danger ? "text-rose-400" : ""}`}>{fmtTime(sec)}</span>
+    </div>
+  );
+}
+
+/** Plays the clip in step with the host's play, pause and replay. */
+function AudioPlayer({ media, playback, offset }: { media: string | null; playback: { playing: boolean; startedAt: number | null; offset: number; seq: number }; offset: number }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !media) return;
+    const pos = playback.playing && playback.startedAt !== null ? playback.offset + (Date.now() + offset - playback.startedAt) : playback.offset;
+    if (Math.abs(el.currentTime * 1000 - pos) > 400) el.currentTime = pos / 1000;
+    if (playback.playing) el.play().then(() => setBlocked(false), () => setBlocked(true));
+    else el.pause();
+  }, [media, playback.playing, playback.startedAt, playback.offset, playback.seq, offset, tick]);
+
+  return (
+    <div className="flex flex-col items-center gap-[2vh]">
+      <div className={`flex size-[24vh] items-center justify-center rounded-full border-4 ${playback.playing ? "border-sky-300 shadow-[0_0_80px_rgb(96_165_250/0.6)]" : "border-white/20"}`}>
+        <Volume2 className={`size-[12vh] ${playback.playing ? "tv-pulse text-sky-300" : "text-neutral-500"}`} />
+      </div>
+      <div className="flex h-[6vh] items-end gap-[0.4vw]">
+        {Array.from({ length: 24 }, (_, i) => (
+          <span key={i} className={`w-[0.5vw] rounded-full bg-sky-400/70 ${playback.playing ? "fb-eq" : ""}`} style={{ height: playback.playing ? undefined : "15%", animationDelay: `${(i * 0.13) % 1}s` }} />
+        ))}
+      </div>
+      <p className="text-[2vw] font-bold text-neutral-300">{media ? (playback.playing ? "اسمعوا…" : "صوت المعلق") : "استعدوا…"}</p>
+      {media && <audio key={`${media}-${playback.seq}`} ref={ref} src={`/challenge-media/${media}`} preload="auto" onLoadedMetadata={() => setTick((n) => n + 1)} />}
+      {blocked && (
+        <button type="button" onClick={() => setTick((n) => n + 1)} className="rounded-full bg-amber-400 px-[2vw] py-[1vh] text-[1.6vw] font-black text-black">
+          اضغط هنا لتشغيل الصوت على الشاشة
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AwardFlash({ view, award }: { view: PublicView; award: [number, number] }) {
+  const t: TeamIndex = award[0] >= award[1] ? 0 : 1;
+  const color = award[0] && award[1] ? "#fbbf24" : view.teams[t].color;
+  return (
+    <div className="tv-flash pointer-events-none absolute inset-0 z-10 flex items-center justify-center" style={{ background: `radial-gradient(circle, ${color}66, transparent 70%)` }}>
+      <div className="tv-pop rounded-full border-4 px-[4vw] py-[3vh] text-[6vw] font-black text-black" style={{ borderColor: "#fff", background: color }}>
+        {award[0] && award[1] ? `+${award[0]} / +${award[1]}` : `+${award[t]}`}
+      </div>
+    </div>
+  );
+}
+
+function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
+  const w = s.scores[0] === s.scores[1] ? null : s.scores[0] > s.scores[1] ? 0 : 1;
+  const color = w === null ? "#fbbf24" : view.teams[w].color;
+  return (
+    <div className="fb-bg relative flex h-full flex-col items-center justify-center gap-[3vh] text-center">
+      <div className="tv-confetti pointer-events-none absolute inset-0 overflow-hidden">
+        {Array.from({ length: 36 }, (_, i) => (
+          <span key={i} style={{ left: `${(i * 37) % 100}%`, background: [color, "#60a5fa", "#ffffff"][i % 3], animationDuration: `${3 + (i % 5) * 0.6}s`, animationDelay: `${(i % 9) * 0.35}s` }} />
+        ))}
+      </div>
+      <Trophy className="tv-pop size-[16vh]" style={{ color, filter: `drop-shadow(0 0 30px ${color})` }} />
+      <p className="text-[2.4vw] text-neutral-300">معلومات كورة · النتيجة النهائية</p>
+      <h1 className="tv-rise text-[6vw] font-black" style={{ color }}>
+        {w === null ? "تعادل!" : `الفائز: ${view.teams[w].name}`}
+      </h1>
+      <p className="text-[4vw] font-black tabular-nums" dir="ltr">
+        <span style={{ color: view.teams[0].color }}>{s.scores[0]}</span>
+        <span className="text-neutral-500"> : </span>
+        <span style={{ color: view.teams[1].color }}>{s.scores[1]}</span>
+      </p>
+    </div>
+  );
+}

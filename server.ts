@@ -6,6 +6,7 @@ import path from "node:path";
 import { Pool } from "pg";
 import { registerChallengeHandlers } from "./src/challenge/server/handlers";
 import { filePersistence, pgPersistence, type Persistence } from "./src/challenge/server/persistence";
+import { mediaHandler } from "./src/challenge/server/media";
 import { openStore } from "./src/challenge/server/store";
 import { registerSocketHandlers } from "./src/server/socketHandlers";
 import type { ClientToServerEvents, ServerToClientEvents, SocketData } from "./src/shared/types";
@@ -39,7 +40,7 @@ async function openChallengeStore() {
   const persistence = challengePersistence();
   for (let attempt = 1; ; attempt++) {
     try {
-      return await openStore(persistence);
+      return { store: await openStore(persistence), persistence };
     } catch (err) {
       if (attempt >= 5) throw err;
       console.error(`challenge: loading saved games failed (try ${attempt}): ${(err as Error).message}`);
@@ -49,7 +50,14 @@ async function openChallengeStore() {
 }
 
 app.prepare().then(async () => {
-  const httpServer = createServer((req, res) => handle(req, res));
+  // Set below once saved games are loaded; until then uploads aren't served.
+  let media: ReturnType<typeof mediaHandler> | null = null;
+  const httpServer = createServer((req, res) => {
+    void (async () => {
+      if (media && (await media(req, res))) return;
+      await handle(req, res);
+    })();
+  });
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
     // Phones lock their screens a lot; give them time before declaring a disconnect.
     pingInterval: 10_000,
@@ -58,7 +66,8 @@ app.prepare().then(async () => {
   registerSocketHandlers(io);
   // Challenge games: own namespace. Set CHALLENGE_HOST_PASSWORD online so
   // only the host can start sessions.
-  const challengeStore = await openChallengeStore();
+  const { store: challengeStore, persistence } = await openChallengeStore();
+  media = mediaHandler(challengeStore, persistence);
   registerChallengeHandlers(io, challengeStore, { hostPassword: process.env.CHALLENGE_HOST_PASSWORD });
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
     process.once(sig, () => {

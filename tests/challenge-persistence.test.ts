@@ -34,6 +34,15 @@ describe("saving challenge games to Postgres (Neon)", () => {
     expect(rows.rows[0].n).toBe(1);
   });
 
+  it("keeps each career stage's logo beside its stage when empty stages are dropped", async () => {
+    const store = await openStore(pgPersistence(memoryPool()));
+    const logo = "b".repeat(24);
+    store.saveQuestion({ game: "football", sub: "career", text: "رونالدو", answer: "رونالدو", hint: "", notes: "", items: ["سبورتنغ", " ", "ريال مدريد"], itemMedia: [null, logo, logo] });
+    const q = store.content()[0];
+    expect(q.items).toEqual(["سبورتنغ", "ريال مدريد"]);
+    expect(q.itemMedia).toEqual([null, logo]);
+  });
+
   it("drops sessions untouched for two weeks", async () => {
     const pool = memoryPool();
     const store = await openStore(pgPersistence(pool));
@@ -56,6 +65,8 @@ describe("saving challenge games to Postgres (Neon)", () => {
       },
       deleteSessions: async () => {},
       writeContent: async () => {},
+      writeMedia: async () => {},
+      readMedia: async () => null,
     };
     const store = await openStore(flaky, () => {});
     store.put(createSession("RTRY", Date.now()));
@@ -65,5 +76,18 @@ describe("saving challenge games to Postgres (Neon)", () => {
     failing = false;
     await store.flush();
     expect(written).toEqual(["RTRY"]);
+  });
+});
+
+describe("media", () => {
+  it("saves and reads uploads in Postgres", async () => {
+    const db = newDb({ noAstCoverageCheck: true });
+    const { Pool } = db.adapters.createPg();
+    const p = pgPersistence(new Pool());
+    await p.writeMedia("b".repeat(24), "audio/mpeg", Buffer.from([1, 2, 3]));
+    const m = await p.readMedia("b".repeat(24));
+    expect(m?.mime).toBe("audio/mpeg");
+    expect([...(m?.data ?? [])]).toEqual([1, 2, 3]);
+    expect(await p.readMedia("c".repeat(24))).toBeNull();
   });
 });

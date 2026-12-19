@@ -17,6 +17,17 @@ The five live team games for فعاليات استراحة التحدي: Footbal
 - [ ] Phase 4: حروف, توب 10, الاستحواذ.
 - [ ] Phase 5: polish and full two-device testing.
 
+## Football Information rules (answered 2026-12-19, built)
+
+- Every subcategory round won is 1 Football Information point (Acting, Password, Auction, Commentator Voice, Player Career).
+- الهبد: exact = 2; otherwise closest = 1. Both equally close: 1 each. Both exact: 2 each.
+- التمثيل: 10 turns alternating, 5 per team. If the opponents get it right in their 10 seconds, they get the point.
+- كلمة السر: no turn limit; the host can end the round with no points.
+- المزاد: bidding continues (each bid must be higher) until a team withdraws. If the auction winner misses its bid, the other team gets the point.
+- بنك: each team turn ends after 12 questions or 2 minutes, whichever comes first; after the 12th question the clock stops and the team can still bank. The first correct answer makes the round balance 1, then each correct answer doubles it (1, 2, 4, 8…). A wrong answer resets it to 0. The turn time is 2 minutes by default (host can change it); unbanked balance is lost when time runs out. Option A: each team plays 3 turns; option B: 2 turns each. Highest total bank wins 3 points; a tie gives 3 points to each (changed 2026-12-19, was 1).
+- من اللاعب؟: after a wrong guess, the next clue is revealed and the team that guessed wrong can't answer for 50 seconds, so the other team has the advantage. Points 5/4/3/2/1 by clue.
+- مسيرة لاعب: the host reads the career club by club and reveals each club's logo on the TV. Knowing the player before the last stage is shown = 2 points; after the whole career is shown = 1 point (changed 2026-12-19, was 1 point always). Each stage can have an uploaded club logo in the question bank.
+
 ## 1. What we're building
 
 - A host runs a game from `/host` on a laptop or tablet. The host sees everything, including answers, secret identities and unrevealed clues.

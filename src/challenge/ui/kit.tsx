@@ -8,7 +8,9 @@ import type { Team, Timer } from "../shared/types";
 type Tone = "primary" | "ghost" | "good" | "bad" | "team0" | "team1";
 
 const TONES: Record<Tone, string> = {
-  primary: "bg-gradient-to-b from-amber-300 to-amber-500 text-black font-bold shadow-[0_0_20px_rgb(251_191_36/0.35)]",
+  // Each game sets --acc-1/--acc-2/--acc-ink/--acc-glow for its own colours; gold when none is set.
+  primary:
+    "bg-gradient-to-b from-[var(--acc-1,#fcd34d)] to-[var(--acc-2,#f59e0b)] text-[var(--acc-ink,#000)] font-bold shadow-[0_0_20px_var(--acc-glow,rgb(251_191_36/0.35))]",
   ghost: "border border-white/10 bg-white/[0.04] text-neutral-100 hover:bg-white/[0.08]",
   good: "bg-gradient-to-b from-emerald-400 to-emerald-600 text-black font-bold",
   bad: "bg-gradient-to-b from-rose-500 to-rose-700 text-white font-bold",
@@ -28,7 +30,7 @@ export function Btn({ tone = "ghost", className = "", ...p }: ButtonHTMLAttribut
 
 export function Card({ title, aside, children, className = "" }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-white/10 bg-white/[0.03] p-4 ${className}`}>
+    <section className={`rounded-[var(--card-radius,1rem)] border border-[var(--card-border,rgb(255_255_255/0.1))] bg-[var(--card-bg,rgb(255_255_255/0.03))] p-4 ${className}`}>
       {(title || aside) && (
         <header className="mb-3 flex items-center justify-between gap-3">
           {title && <h2 className="font-bold text-white">{title}</h2>}
@@ -41,7 +43,7 @@ export function Card({ title, aside, children, className = "" }: { title?: React
 }
 
 export const field =
-  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-white placeholder:text-neutral-600 focus:border-amber-400/70 focus:outline-none";
+  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-white placeholder:text-neutral-600 focus:border-[var(--acc-2,#fbbf24)] focus:outline-none";
 
 /** Asks first, then runs `onConfirm`. */
 export function ConfirmBtn({ ask, onConfirm, children, ...p }: Parameters<typeof Btn>[0] & { ask: string; onConfirm: () => void }) {

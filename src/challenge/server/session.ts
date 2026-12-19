@@ -1,5 +1,9 @@
 import { randomBytes, randomInt } from "node:crypto";
+import { footballTeamOf, footballUndoable, initFootball, reduceFootball, resetFootball } from "../features/football/logic";
+import { footballPublic } from "../features/football/public";
+import type { FootballAction } from "../features/football/types";
 import { initSinJeem, reduceSinJeem, resetSinJeem, sinJeemPublic, teamOf } from "../features/sin-jeem/logic";
+import type { SinJeemAction } from "../features/sin-jeem/types";
 import type {
   BuiltGameId,
   BuzzView,
@@ -42,8 +46,8 @@ export function createSession(code: string, now: number): ChallengeSession {
     ],
     players: [],
     activeGame: null,
-    games: { sinJeem: initSinJeem() },
-    undo: { sinJeem: [] },
+    games: { sinJeem: initSinJeem(), football: initFootball() },
+    undo: { sinJeem: [], football: [] },
   };
 }
 
@@ -60,11 +64,14 @@ const isTeam = (t: unknown): t is TeamIndex => t === 0 || t === 1;
 
 /** Takes a player out of every game's lineup. */
 function dropFromLineups(s: ChallengeSession, playerId: string): ChallengeSession["games"] {
-  const sj = s.games.sinJeem;
+  const drop = (l: [string[], string[]]): [string[], string[]] => [l[0].filter((id) => id !== playerId), l[1].filter((id) => id !== playerId)];
   return {
-    sinJeem: { ...sj, lineup: [sj.lineup[0].filter((id) => id !== playerId), sj.lineup[1].filter((id) => id !== playerId)] },
+    sinJeem: { ...s.games.sinJeem, lineup: drop(s.games.sinJeem.lineup) },
+    football: { ...s.games.football, lineup: drop(s.games.football.lineup) },
   };
 }
+
+const BUILT: BuiltGameId[] = ["sinJeem", "football"];
 
 /** Applies one host action. Pure: returns a new session. */
 export function reduceSession(s: ChallengeSession, a: SessionAction, now: number): Result {
@@ -102,9 +109,10 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
       return done({ ...s, players: s.players.filter((p) => p.id !== a.playerId), games: dropFromLineups(s, a.playerId) });
     }
     case "display:show":
-      if (a.game !== null && !(a.game in s.games)) return fail("لعبة غير معروفة.");
+      if (a.game !== null && !BUILT.includes(a.game)) return fail("لعبة غير معروفة.");
       return done({ ...s, activeGame: a.game });
     case "game:undo": {
+      if (!BUILT.includes(a.game)) return fail("لعبة غير معروفة.");
       const stack = s.undo[a.game];
       if (!stack?.length) return fail("لا يوجد شيء للتراجع عنه.");
       const prev = stack[stack.length - 1];
@@ -112,27 +120,39 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
     }
     case "game:reset": {
       // Resets only this game. Other games are never touched.
-      if (a.game !== "sinJeem") return fail("لعبة غير معروفة.");
-      return done({ ...s, games: { ...s.games, sinJeem: resetSinJeem(s.games.sinJeem) }, undo: { ...s.undo, sinJeem: [] } });
+      if (a.game === "sinJeem") return done({ ...s, games: { ...s.games, sinJeem: resetSinJeem(s.games.sinJeem) }, undo: { ...s.undo, sinJeem: [] } });
+      if (a.game === "football") return done({ ...s, games: { ...s.games, football: resetFootball(s.games.football) }, undo: { ...s.undo, football: [] } });
+      return fail("لعبة غير معروفة.");
     }
     case "game": {
-      if (a.game !== "sinJeem") return fail("لعبة غير معروفة.");
-      const prev = s.games.sinJeem;
-      const res = reduceSinJeem(prev, a.action, { now, players: s.players, teams: s.teams });
-      if (!res.ok) return res;
-      // Timer clicks aren't worth an undo step.
-      const undoable = a.action.type !== "timer";
-      const stack = undoable ? [...s.undo.sinJeem, prev].slice(-UNDO_LIMIT) : s.undo.sinJeem;
-      return done({ ...s, games: { ...s.games, sinJeem: res.state }, undo: { ...s.undo, sinJeem: stack } });
+      if (!a.action || typeof a.action !== "object") return fail("طلب غير صالح.");
+      const ctx = { now, players: s.players, teams: s.teams };
+      if (a.game === "sinJeem") {
+        const prev = s.games.sinJeem;
+        const res = reduceSinJeem(prev, a.action as SinJeemAction, ctx);
+        if (!res.ok) return res;
+        // Timer clicks aren't worth an undo step.
+        const stack = a.action.type !== "timer" ? [...s.undo.sinJeem, prev].slice(-UNDO_LIMIT) : s.undo.sinJeem;
+        return done({ ...s, games: { ...s.games, sinJeem: res.state }, undo: { ...s.undo, sinJeem: stack } });
+      }
+      if (a.game === "football") {
+        const prev = s.games.football;
+        const res = reduceFootball(prev, a.action as FootballAction, ctx);
+        if (!res.ok) return res;
+        const stack = footballUndoable(a.action as FootballAction) ? [...s.undo.football, prev].slice(-UNDO_LIMIT) : s.undo.football;
+        return done({ ...s, games: { ...s.games, football: res.state }, undo: { ...s.undo, football: stack } });
+      }
+      return fail("لعبة غير معروفة.");
     }
   }
 }
 
 /** True when the player is in the lineup of a game that has started and not finished. */
 function playingIn(s: ChallengeSession, playerId: string): boolean {
+  const live = (st: string) => st === "playing" || st === "paused";
   const sj = s.games.sinJeem;
-  const live = sj.status === "playing" || sj.status === "paused";
-  return live && teamOf(sj, playerId) !== null;
+  const fb = s.games.football;
+  return (live(sj.status) && teamOf(sj, playerId) !== null) || (live(fb.status) && footballTeamOf(fb, playerId) !== null);
 }
 
 /** A buzz from a player's phone, routed to the game on the TV. */
@@ -148,14 +168,19 @@ export function hostView(s: ChallengeSession, content: Question[], now: number):
     players: s.players,
     activeGame: s.activeGame,
     games: s.games,
-    undoCount: { sinJeem: s.undo.sinJeem.length },
+    undoCount: { sinJeem: s.undo.sinJeem.length, football: s.undo.football.length },
     content,
     serverNow: now,
   };
 }
 
 export function publicView(s: ChallengeSession, now: number): PublicView {
-  const game: PublicView["game"] = s.activeGame === "sinJeem" ? { id: "sinJeem", state: sinJeemPublic(s.games.sinJeem, s.players) } : null;
+  const game: PublicView["game"] =
+    s.activeGame === "sinJeem"
+      ? { id: "sinJeem", state: sinJeemPublic(s.games.sinJeem, s.players) }
+      : s.activeGame === "football"
+        ? { id: "football", state: footballPublic(s.games.football, s.players) }
+        : null;
   return { code: s.code, teams: s.teams, activeGame: s.activeGame, game, serverNow: now };
 }
 

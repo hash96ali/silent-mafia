@@ -1,3 +1,4 @@
+import { initFootball } from "../features/football/logic";
 import { initSinJeem } from "../features/sin-jeem/logic";
 import type { ChallengeSession, GameId, Question, QuestionDraft } from "../shared/types";
 import type { Persistence } from "./persistence";
@@ -12,6 +13,18 @@ import { newId } from "./session";
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const GAMES: GameId[] = ["football", "letters", "sinJeem", "top10", "possession"];
 const SAVE_DELAY_MS = 200;
+const MEDIA_ID = /^[a-f0-9]{24}$/;
+
+/** Up to 15 items, with each item's image kept beside it while empty items are dropped. */
+function cleanItems(items: unknown, media: unknown): { items: string[]; itemMedia: (string | null)[] } {
+  const list = Array.isArray(items) ? items : [];
+  const pics = Array.isArray(media) ? media : [];
+  const kept = list
+    .map((x, i) => ({ item: String(x ?? "").trim().slice(0, 300), pic: typeof pics[i] === "string" && MEDIA_ID.test(pics[i]) ? (pics[i] as string) : null }))
+    .filter((p) => p.item)
+    .slice(0, 15);
+  return { items: kept.map((p) => p.item), itemMedia: kept.map((p) => p.pic) };
+}
 
 export type Store = Awaited<ReturnType<typeof openStore>>;
 
@@ -28,8 +41,8 @@ export async function openStore(persistence: Persistence, log: (msg: string) => 
       continue;
     }
     // Sessions saved before a game existed get a fresh copy of it.
-    s.games = { sinJeem: s.games?.sinJeem ?? initSinJeem() };
-    s.undo = { sinJeem: s.undo?.sinJeem ?? [] };
+    s.games = { sinJeem: s.games?.sinJeem ?? initSinJeem(), football: s.games?.football ?? initFootball() };
+    s.undo = { sinJeem: s.undo?.sinJeem ?? [], football: s.undo?.football ?? [] };
     sessions.set(s.code, s);
   }
   let content: Question[] = saved.content;
@@ -92,6 +105,8 @@ export async function openStore(persistence: Persistence, log: (msg: string) => 
         answer: String(d.answer ?? "").trim().slice(0, 500),
         hint: String(d.hint ?? "").trim().slice(0, 500),
         notes: String(d.notes ?? "").trim().slice(0, 1000),
+        ...cleanItems(d.items, d.itemMedia),
+        media: typeof d.media === "string" && /^[a-f0-9]{24}$/.test(d.media) ? d.media : null,
       };
       let id = d.id;
       if (id) {

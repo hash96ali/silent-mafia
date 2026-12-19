@@ -8,6 +8,8 @@ import type { BuiltGameId, GameId } from "../../shared/types";
 import { GAME_NAMES } from "../../shared/types";
 import { call, clearHost, loadHost, saveHost, useHost, type HostCreds } from "../client";
 import { Btn, Card, ConfirmBtn, field, useErrors } from "../kit";
+import { FootballHost } from "../games/FootballHost";
+import { FOOTBALL_LOOK } from "../games/footballTheme";
 import { SinJeemHost } from "../games/SinJeemHost";
 import { ContentPanel } from "./ContentPanel";
 import { TeamsPanel } from "./TeamsPanel";
@@ -15,7 +17,7 @@ import { TeamsPanel } from "./TeamsPanel";
 type Tab = "games" | "teams" | "content";
 
 const GAME_LIST: { id: GameId; built: boolean; blurb: string }[] = [
-  { id: "football", built: false, blurb: "٨ فئات، لاعبان لكل فريق" },
+  { id: "football", built: true, blurb: "٨ فئات، لاعبان لكل فريق" },
   { id: "letters", built: false, blurb: "لوحة الحروف والمسار" },
   { id: "sinJeem", built: true, blurb: "أسئلة عامة وأزرار سرعة" },
   { id: "top10", built: false, blurb: "عشر إجابات مرتبة" },
@@ -115,12 +117,14 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
   const buzzUrl = `${origin}/buzz/${view.code}`;
   const run = async (a: Parameters<typeof act>[0]) => report(await act(a));
 
+  // An open game brings its own colours to the whole panel.
+  const themed = tab === "games" && open === "football";
   return (
-    <main className="min-h-dvh bg-[#07070c] text-neutral-100">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07070c]/90 backdrop-blur">
+    <main className="min-h-dvh bg-[#07070c] text-neutral-100" style={themed ? { ...FOOTBALL_LOOK.vars, background: FOOTBALL_LOOK.pageBg } : undefined}>
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-black/40 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
           <h1 className="text-lg font-black text-white">لوحة المقدّم</h1>
-          <span className="rounded-lg bg-white/5 px-3 py-1 font-mono text-lg font-bold tracking-[0.3em] text-amber-300" dir="ltr">
+          <span className="rounded-lg bg-white/5 px-3 py-1 font-mono text-lg font-bold tracking-[0.3em] text-[var(--acc-1,#fcd34d)]" dir="ltr">
             {view.code}
           </span>
           <span className={`flex items-center gap-1 text-xs ${conn === "live" ? "text-emerald-400" : "text-rose-400"}`}>
@@ -149,6 +153,7 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
       <div className="mx-auto max-w-6xl p-4">
         {tab === "teams" && <TeamsPanel view={view} run={run} />}
         {tab === "content" && <ContentPanel view={view} />}
+        {tab === "games" && open === "football" && <FootballHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && open === "sinJeem" && <SinJeemHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && !open && (
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -167,7 +172,7 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
                       <div className="flex items-center justify-between">
                         <span className="text-lg font-black text-white">{GAME_NAMES[g.id]}</span>
                         <span className="text-xs text-neutral-400">
-                          {!g.built ? "قريبًا" : state?.status === "setup" ? "لم تبدأ" : state?.status === "finished" ? "انتهت" : `الجولة ${state?.round}`}
+                          {!g.built ? "قريبًا" : state?.status === "setup" ? "لم تبدأ" : state?.status === "finished" ? "انتهت" : state && "round" in state ? `الجولة ${state.round}` : state?.status === "paused" ? "متوقفة" : "جارية"}
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-neutral-400">{g.blurb}</p>

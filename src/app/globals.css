@@ -231,3 +231,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tv-rise, .tv-pop, .tv-pulse, .tv-confetti span { animation: none; }
 }
+
+/* معلومات كورة on the TV: deep navy and blue floodlights. */
+.fb-bg {
+  background:
+    radial-gradient(40% 30% at 50% 0%, rgb(47 107 255 / 0.25), transparent 70%),
+    repeating-linear-gradient(115deg, rgb(47 107 255 / 0.05) 0 2px, transparent 2px 80px),
+    linear-gradient(180deg, #071233, #040a1f);
+}
+@keyframes fb-eq {
+  0%, 100% { height: 15%; }
+  50% { height: 100%; }
+}
+.fb-eq {
+  animation: fb-eq 0.9s ease-in-out infinite;
+}
