@@ -1,8 +1,9 @@
 /**
- * The games listed on the home page. To add a game, give it its own route
- * folder under src/app (e.g. src/app/(phone)/my-game/page.tsx) and add an
+ * The games on the home page. To add a game, give it a route and add an
  * entry here. Entries with `href: null` show as "coming soon".
  */
+export type GameIcon = "mafia" | "football" | "letters" | "sinJeem" | "top10" | "possession";
+
 export type GameEntry = {
   id: string;
   name: string;
@@ -12,7 +13,7 @@ export type GameEntry = {
   href: string | null;
   /** Neon colour of the card, as "r g b". */
   glow: string;
-  icon: "mafia" | "trophy" | "lock";
+  icon: GameIcon;
 };
 
 export const GAMES: GameEntry[] = [
@@ -20,20 +21,60 @@ export const GAMES: GameEntry[] = [
     id: "mafia",
     name: "المافيا",
     tagline: "ليلة الغموض",
-    description: "مدير صامت للعبة المافيا. كل لاعب يلعب من هاتفه، ولا أحد يفتح عينيه.",
+    description: "مدير صامت للعبة المافيا. كل لاعب يلعب من جواله، ولا أحد يفتح عينيه.",
     players: "٣–٢٠ لاعب",
     href: "/mafia",
     glow: "255 30 40",
     icon: "mafia",
   },
   {
-    id: "challenge",
-    name: "تحدي الفريقين",
-    tagline: "للمقدّم",
-    description: "معلومات كورة، حروف، سين جيم، توب 10، الاستحواذ. المقدّم يدير اللعبة والنتائج على شاشة التلفزيون.",
+    id: "football",
+    name: "معلومات كورة",
+    tagline: "٨ فئات",
+    description: "الهبد، التمثيل، كلمة السر، المزاد، صوت معلق، بنك، من اللاعب، مسيرة لاعب.",
+    players: "فريقان · لاعبان لكل فريق",
+    href: null,
+    glow: "34 197 94",
+    icon: "football",
+  },
+  {
+    id: "letters",
+    name: "حروف",
+    tagline: "لوحة الحروف",
+    description: "جاوب واكسب الحرف بلون فريقك، وأول فريق يوصل طرفي اللوحة يفوز.",
     players: "فريقان",
-    href: "/host",
+    href: null,
+    glow: "168 85 247",
+    icon: "letters",
+  },
+  {
+    id: "sinJeem",
+    name: "سين جيم",
+    tagline: "أسئلة وسرعة",
+    description: "سؤال على الشاشة وزر في كل جوال. أسرع فريق يجاوب، والغلط يعطي الفرصة للخصم.",
+    players: "فريقان",
+    href: "/host?game=sinJeem",
     glow: "251 191 36",
-    icon: "trophy",
+    icon: "sinJeem",
+  },
+  {
+    id: "top10",
+    name: "توب 10",
+    tagline: "عشر إجابات",
+    description: "عشر إجابات مرتبة لكل سؤال، والإجابة الأبعد في الترتيب نقاطها أكثر.",
+    players: "فريقان",
+    href: null,
+    glow: "56 189 248",
+    icon: "top10",
+  },
+  {
+    id: "possession",
+    name: "الاستحواذ",
+    tagline: "العلامات الخضراء",
+    description: "زر لكل لاعب، والجواب الصح يعطيك علامة خضراء أو يسحبها من الخصم.",
+    players: "فريقان · ٣ لاعبين لكل فريق",
+    href: null,
+    glow: "16 185 129",
+    icon: "possession",
   },
 ];

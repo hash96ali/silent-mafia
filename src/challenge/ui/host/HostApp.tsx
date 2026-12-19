@@ -89,13 +89,15 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
   const [origin, setOrigin] = useState("");
   const { report, toast } = useErrors();
   useEffect(() => setOrigin(window.location.origin), []);
-  // After a refresh, reopen the game that's on the TV.
+  // Open the game picked on the home page (?game=), or after a refresh the one on the TV.
   const shown = view?.activeGame ?? null;
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     if (restored || !view) return;
     setRestored(true);
-    if (shown) setOpen(shown);
+    const asked = new URLSearchParams(window.location.search).get("game");
+    const pick = asked && asked in view.games ? (asked as BuiltGameId) : shown;
+    if (pick) setOpen(pick);
   }, [restored, view, shown]);
 
   if (conn === "gone")
