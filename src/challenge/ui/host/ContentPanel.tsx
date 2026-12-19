@@ -41,9 +41,10 @@ const empty = (game: GameId, sub: string | null = null): QuestionDraft => ({
   itemMedia: [],
 });
 
-/** Football subcategories that take items from the bank (Acting keeps its own numbered list in the game). */
+/** Football subcategories whose items come from the bank. */
 const FB_SUBS: SubId[] = [
   "habd",
+  "acting",
   "password",
   "auction",
   "commentator",
@@ -52,7 +53,7 @@ const FB_SUBS: SubId[] = [
   "career",
 ];
 /** Where the item is a player to guess, the player's name is the item. */
-const NAMED: SubId[] = ["password", "commentator", "who", "career"];
+const NAMED: SubId[] = ["acting", "password", "commentator", "who", "career"];
 
 /** The question bank: questions belong to one game and never mix. */
 export function ContentPanel({ view }: { view: HostView }) {

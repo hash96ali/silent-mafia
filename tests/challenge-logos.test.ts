@@ -20,7 +20,7 @@ describe("club logos", () => {
     expect(logoQueries("  ")).toEqual([]);
   });
 
-  it("merges the searches, keeps football only and drops duplicates", async () => {
+  it("keeps football clubs only and stops at the first spelling that finds one", async () => {
     const f = (async (url: string) =>
       json({
         teams: url.includes("Al%20Hilal%20SFC")
@@ -30,8 +30,10 @@ describe("club logos", () => {
               { strTeam: "Al Hilal", strCountry: "Saudi Arabia", strSport: "Basketball", strBadge: badge("bball") },
             ],
       })) as unknown as typeof fetch;
+    // Asks one spelling at a time and stops at the first that finds a football club.
     const hits = await searchLogos("Al Hilal", f);
-    expect(hits.map((h) => h.name).sort()).toEqual(["Al Hilal Wau", "Al-Hilal"]);
+    expect(hits.map((h) => h.name)).toEqual(["Al Hilal Wau"]);
+    expect((await searchLogos("الهلال", f)).map((h) => h.name)).toEqual(["Al-Hilal"]);
   });
 
   it("refuses to save anything that isn't a PNG or JPEG badge", async () => {
