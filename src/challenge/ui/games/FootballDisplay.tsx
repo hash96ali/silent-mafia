@@ -407,35 +407,60 @@ function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballS
         </div>
       );
     }
-    case "who":
+    case "who": {
+      const shown = cur.clues.length;
       return (
         <>
-          <div className="flex w-full max-w-[80vw] flex-col gap-[1.4vh]">
+          {cur.stage === "playing" && shown > 0 && (
+            <p className="rounded-[0.4vw] bg-[#0a1840] px-[1.6vw] py-[0.8vh] text-[1.6vw] font-bold text-blue-100">
+              التلميح {shown} من 5 · اللي يعرفه الحين ياخذ <span className="font-black text-white">{6 - shown}</span> {6 - shown === 1 ? "نقطة" : "نقاط"}
+            </p>
+          )}
+          <div className="flex w-full max-w-[78vw] flex-col gap-[1.2vh]">
             {[0, 1, 2, 3, 4].map((i) => {
               const clue = cur.clues[i];
+              const latest = clue && i === shown - 1 && cur.stage === "playing";
               return (
-                <div key={i} className={`flex items-center gap-[1.5vw] rounded-[1.2vw] border-2 px-[2vw] py-[1.4vh] text-start ${clue ? "tv-rise border-sky-400/50 bg-sky-400/10" : "border-white/10 bg-white/[0.03]"}`}>
-                  <span className="w-[4vw] shrink-0 text-center text-[1.6vw] font-black text-amber-300">{5 - i}</span>
-                  <span className={`text-[2vw] font-bold ${clue ? "" : "text-neutral-600"}`}>{clue ?? "؟"}</span>
+                <div key={i} className={`flex items-stretch overflow-hidden rounded-[0.5vw] ${clue ? "tv-rise" : ""}`} style={{ background: clue ? (latest ? "linear-gradient(90deg, #13296b, #0d1f52)" : "#0b1a44") : "rgb(255 255 255 / 0.03)", boxShadow: latest ? `0 0 40px ${ROYAL}66, inset 0 0 0 0.3vh ${ROYAL}` : "none" }}>
+                  <span className={`flex w-[6vw] shrink-0 flex-col items-center justify-center py-[0.8vh] font-black ${clue ? "bg-white text-[#0a1840]" : "bg-white/5 text-white/25"}`}>
+                    <span className="text-[2.4vw] leading-none">{5 - i}</span>
+                    <span className="text-[0.8vw]">{5 - i === 1 ? "نقطة" : "نقاط"}</span>
+                  </span>
+                  <span className={`flex items-center px-[2vw] py-[1.4vh] text-start text-[2vw] font-bold ${clue ? "text-white" : "text-white/20"}`}>{clue ?? `التلميح ${i + 1}`}</span>
                 </div>
               );
             })}
           </div>
-          <div className="flex gap-[2vw]">
-            {TEAMS.map((t) => {
-              const until = cur.lockUntil[t];
-              const left = until ? Math.ceil((until - now) / 1000) : 0;
-              return left > 0 && cur.stage === "playing" ? (
-                <span key={t} className="flex items-center gap-[0.6vw] rounded-full bg-rose-500/20 px-[1.4vw] py-[0.6vh] text-[1.4vw] font-bold text-rose-200">
-                  <Lock className="size-[1.4vw]" /> {view.teams[t].name} ممنوع {left}
-                </span>
-              ) : null;
-            })}
-          </div>
+          {cur.stage === "playing" && (
+            <div className="flex gap-[2vw]">
+              {TEAMS.map((t) => {
+                const until = cur.lockUntil[t];
+                const left = until ? Math.ceil((until - now) / 1000) : 0;
+                const color = view.teams[t].color;
+                if (cur.wrong[t])
+                  return (
+                    <span key={t} className="tv-pop flex items-center gap-[0.8vw] rounded-[0.4vw] bg-rose-600/90 px-[1.6vw] py-[0.8vh] text-[1.5vw] font-black">
+                      ✗ {view.teams[t].name} جاوب غلط · ممنوع 50 ثانية بعد التلميح الجاي
+                    </span>
+                  );
+                if (left > 0)
+                  return (
+                    <span key={t} className="relative flex items-center gap-[0.8vw] overflow-hidden rounded-[0.4vw] bg-[#0a1840] px-[1.6vw] py-[0.8vh] text-[1.5vw] font-black" style={{ borderInlineStart: `0.4vw solid ${color}` }}>
+                      <span className="absolute inset-y-0 start-0 bg-rose-500/25" style={{ width: `${Math.min(100, (left / 50) * 100)}%` }} />
+                      <Lock className="relative size-[1.5vw] text-rose-300" />
+                      <span className="relative">{view.teams[t].name} ممنوع</span>
+                      <span className="relative tabular-nums text-rose-300">{left}</span>
+                    </span>
+                  );
+                return null;
+              })}
+            </div>
+          )}
           {cur.answer && <Answer label="اللاعب" text={cur.answer} />}
           {cur.result && <Result view={view} team={cur.result.team} points={cur.result.points} />}
         </>
       );
+    }
     case "career": {
       const n = Math.max(cur.stageCount, 1);
       const big = n <= 6;

@@ -14,7 +14,7 @@ export type FootballSubPublic =
   | { id: "auction"; round: number; total: number; stage: string; question: string | null; winner: { team: TeamIndex; bid: number } | null; timer: Timer; result: TeamIndex | null }
   | { id: "commentator"; round: number; total: number; stage: string; media: string | null; playback: Playback; answer: string | null; result: TeamIndex | null }
   | { id: "bank"; turn: number; total: number; mode: "A" | "B"; team: TeamIndex; stage: string; balance: number; banks: [number, number]; player: string | null; asked: number; timer: Timer }
-  | { id: "who"; round: number; total: number; stage: string; clues: string[]; lockUntil: [number | null, number | null]; answer: string | null; result: { team: TeamIndex; points: number } | null }
+  | { id: "who"; round: number; total: number; stage: string; clues: string[]; lockUntil: [number | null, number | null]; wrong: [boolean, boolean]; answer: string | null; result: { team: TeamIndex; points: number } | null }
   | { id: "career"; round: number; total: number; stage: string; stages: string[]; logos: (string | null)[]; stageCount: number; answer: string | null; result: TeamIndex | null; points: number | null };
 
 export type FootballPublic = {
@@ -83,7 +83,7 @@ function subPublic(s: FootballState, id: SubId, name: (id: string) => string): F
     }
     case "who": {
       const w = t.who;
-      return { id, round: w.round, total: w.total, stage: w.stage, clues: w.item ? w.item.clues.slice(0, w.revealed) : [], lockUntil: w.lockUntil, answer: w.answerShown ? (w.item?.answer ?? null) : null, result: w.result };
+      return { id, round: w.round, total: w.total, stage: w.stage, clues: w.item ? w.item.clues.slice(0, w.revealed) : [], lockUntil: w.lockUntil, wrong: w.pendingLock, answer: w.answerShown ? (w.item?.answer ?? null) : null, result: w.result };
     }
     case "career": {
       const c = t.career;
