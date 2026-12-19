@@ -494,8 +494,16 @@ export function reduceWho(s: WhoState, a: WhoAction, ctx: SubCtx): SubResult<Who
       if (until !== null && until > ctx.now) return err(`هذا الفريق ممنوع ${Math.ceil((until - ctx.now) / 1000)} ثانية.`);
       if (!a.correct) {
         const pendingLock: WhoState["pendingLock"] = [...s.pendingLock];
+        const lockUntil: WhoState["lockUntil"] = [...s.lockUntil];
         pendingLock[a.team] = true;
-        return okS({ ...s, pendingLock }, { log: `من اللاعب؟ ${ctx.teamName(a.team)} جاوب غلط على التلميح ${s.revealed}` });
+        // If the other team was banned (or waiting for its ban), a wrong answer here frees it:
+        // it can answer now or ask for the next clue.
+        const o = other(a.team);
+        const freed = pendingLock[o] || (lockUntil[o] !== null && lockUntil[o]! > ctx.now);
+        pendingLock[o] = false;
+        lockUntil[o] = null;
+        const log = `من اللاعب؟ ${ctx.teamName(a.team)} جاوب غلط على التلميح ${s.revealed}${freed ? `، وانفك المنع عن ${ctx.teamName(o)}` : ""}`;
+        return okS({ ...s, pendingLock, lockUntil }, { log });
       }
       const points = whoPoints(s.revealed);
       return okS({ ...s, stage: "over", answerShown: true, result: { team: a.team, points } }, { award: point(a.team, points), log: `من اللاعب؟ ${ctx.teamName(a.team)} عرف ${s.item.answer} على التلميح ${s.revealed} (+${points})` });

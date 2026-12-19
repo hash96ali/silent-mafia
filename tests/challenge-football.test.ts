@@ -393,6 +393,20 @@ describe("من اللاعب؟", () => {
     expect(tv).toContain("زيدان");
   });
 
+  it("frees a banned team when the other team then answers wrong", () => {
+    let s = started(["who"]);
+    s = run(s, sub("who", { type: "load", item: { id: null, clues, answer: "زيدان", notes: "" } }));
+    s = run(s, sub("who", { type: "start" }));
+    s = run(s, sub("who", { type: "guess", team: 0, correct: false }));
+    s = run(s, sub("who", { type: "next-clue" }));
+    expect(refuse(s, sub("who", { type: "guess", team: 0, correct: true }))).toContain("ممنوع");
+    s = run(s, sub("who", { type: "guess", team: 1, correct: false }));
+    expect(s.subs.who.lockUntil[0]).toBeNull();
+    expect(s.subs.who.pendingLock).toEqual([false, true]);
+    s = run(s, sub("who", { type: "guess", team: 0, correct: true }));
+    expect(s.scores).toEqual([4, 0]);
+  });
+
   it("locks a team that guessed wrong for 50 seconds after the next clue", () => {
     let s = started(["who"]);
     s = run(s, sub("who", { type: "load", item: { id: null, clues, answer: "زيدان", notes: "" } }));
