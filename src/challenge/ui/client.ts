@@ -1,0 +1,120 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
+import type { BuzzView, ClientToServer, HostView, PublicView, ServerToClient, SessionAction } from "../shared/types";
+
+type ChallengeSocket = Socket<ServerToClient, ClientToServer>;
+export type CallResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+
+let socket: ChallengeSocket | null = null;
+
+/** One connection per tab to the challenge namespace on the same server. */
+export function getSocket(): ChallengeSocket {
+  socket ??= io("/challenge", { autoConnect: false, transports: ["websocket", "polling"] });
+  if (!socket.connected) socket.connect();
+  return socket;
+}
+
+export async function call<T = undefined>(event: keyof ClientToServer, ...args: unknown[]): Promise<CallResult<T>> {
+  try {
+    const s = getSocket() as unknown as { timeout(ms: number): { emitWithAck(e: string, ...a: unknown[]): Promise<CallResult<T>> } };
+    return await s.timeout(8000).emitWithAck(event, ...args);
+  } catch {
+    return { ok: false, error: "مشكلة في الاتصال. حاول مرة أخرى." };
+  }
+}
+
+// ---- Host credentials, kept so a refresh resumes the same session ----
+
+const HOST_KEY = "challenge-host";
+export type HostCreds = { code: string; token: string };
+export function loadHost(): HostCreds | null {
+  try {
+    return JSON.parse(localStorage.getItem(HOST_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+export const saveHost = (c: HostCreds) => localStorage.setItem(HOST_KEY, JSON.stringify(c));
+export const clearHost = () => localStorage.removeItem(HOST_KEY);
+
+const buzzKey = (code: string) => `challenge-buzz-${code}`;
+export const loadBuzzPlayer = (code: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(buzzKey(code)));
+export const saveBuzzPlayer = (code: string, id: string) => localStorage.setItem(buzzKey(code), id);
+export const clearBuzzPlayer = (code: string) => localStorage.removeItem(buzzKey(code));
+
+/** Server clock minus ours, so every screen shows the same countdown. */
+function useClockOffset() {
+  const offset = useRef(0);
+  const sync = useCallback((serverNow: number) => {
+    offset.current = serverNow - Date.now();
+  }, []);
+  return { offset, sync };
+}
+
+export type Conn = "connecting" | "live" | "offline" | "gone";
+
+/** Joins and rejoins (after every reconnect) with `join`, and keeps the latest state. */
+function useLive<V extends { serverNow: number }>(event: "host:state" | "display:state" | "buzz:state", join: (() => Promise<CallResult>) | null) {
+  const [view, setView] = useState<V | null>(null);
+  const [conn, setConn] = useState<Conn>("connecting");
+  const { offset, sync } = useClockOffset();
+
+  useEffect(() => {
+    if (!join) return;
+    const s = getSocket();
+    const onState = (v: V) => {
+      sync(v.serverNow);
+      setView(v);
+    };
+    const rejoin = async () => {
+      const res = await join();
+      setConn(res.ok ? "live" : "gone");
+    };
+    const onDown = () => setConn("offline");
+    const onGone = () => setConn("gone");
+    s.on(event, onState as never);
+    s.on("connect", rejoin);
+    s.on("disconnect", onDown);
+    s.on("session:gone", onGone);
+    if (s.connected) void rejoin();
+    return () => {
+      s.off(event, onState as never);
+      s.off("connect", rejoin);
+      s.off("disconnect", onDown);
+      s.off("session:gone", onGone);
+    };
+  }, [event, join, sync]);
+
+  return { view, conn, offset };
+}
+
+export function useHost(creds: HostCreds | null) {
+  const join = useCallback(() => call("host:join", creds), [creds]);
+  const live = useLive<HostView>("host:state", creds ? join : null);
+  const act = useCallback((a: SessionAction) => call("host:act", a), []);
+  return { ...live, act };
+}
+
+export function useDisplay(code: string) {
+  const join = useCallback(() => call("display:join", { code }), [code]);
+  return useLive<PublicView>("display:state", join);
+}
+
+export function useBuzz(code: string, playerId: string | null) {
+  const join = useCallback(() => call("buzz:join", { code, playerId }), [code, playerId]);
+  return useLive<BuzzView>("buzz:state", playerId ? join : null);
+}
+
+/** Re-renders a few times a second while a countdown runs. */
+export function useNow(active: boolean, offsetMs: number, everyMs = 200) {
+  const [now, setNow] = useState(() => Date.now() + offsetMs);
+  useEffect(() => {
+    setNow(Date.now() + offsetMs);
+    if (!active) return;
+    const id = setInterval(() => setNow(Date.now() + offsetMs), everyMs);
+    return () => clearInterval(id);
+  }, [active, offsetMs, everyMs]);
+  return now;
+}

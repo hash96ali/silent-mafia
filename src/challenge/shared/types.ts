@@ -1,0 +1,131 @@
+/**
+ * Challenge games: data shared by the server and the host, display and
+ * buzzer pages. Each game's own state lives in its feature folder.
+ */
+import type { SinJeemAction, SinJeemPublic, SinJeemState } from "../features/sin-jeem/types";
+
+export type TeamIndex = 0 | 1;
+
+export type Team = { name: string; color: string };
+
+export type Player = { id: string; name: string; team: TeamIndex };
+
+export type GameId = "football" | "letters" | "sinJeem" | "top10" | "possession";
+
+export type GameStatus = "setup" | "playing" | "paused" | "finished";
+
+/** Server-owned countdown. Running when `startedAt` is set. */
+export type Timer = { durationMs: number; startedAt: number | null; remainingMs: number };
+
+export type HistoryEntry = { at: number; round: number; text: string };
+
+/** A question in the shared bank, always tied to one game (and subcategory). */
+export type Question = {
+  id: string;
+  game: GameId;
+  sub: string | null;
+  text: string;
+  answer: string;
+  hint: string;
+  notes: string;
+  createdAt: number;
+};
+
+export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string };
+
+/** Game states, keyed by game. Games not built yet have no entry. */
+export type GameStates = { sinJeem: SinJeemState };
+export type BuiltGameId = keyof GameStates;
+export type GameActions = { sinJeem: SinJeemAction };
+export type GamePublics = { sinJeem: SinJeemPublic };
+
+export type ChallengeSession = {
+  code: string;
+  hostToken: string;
+  createdAt: number;
+  updatedAt: number;
+  teams: [Team, Team];
+  players: Player[];
+  activeGame: BuiltGameId | null;
+  games: GameStates;
+  /** Snapshots for undo, newest last, per game. Server only. */
+  undo: { [G in BuiltGameId]: GameStates[G][] };
+};
+
+export type SessionAction =
+  | { type: "team:rename"; team: TeamIndex; name: string }
+  | { type: "player:add"; team: TeamIndex; name: string }
+  | { type: "player:rename"; playerId: string; name: string }
+  | { type: "player:move"; playerId: string; team: TeamIndex }
+  | { type: "player:remove"; playerId: string }
+  | { type: "display:show"; game: BuiltGameId | null }
+  | { type: "game:undo"; game: BuiltGameId }
+  | { type: "game:reset"; game: BuiltGameId }
+  | { [G in BuiltGameId]: { type: "game"; game: G; action: GameActions[G] } }[BuiltGameId];
+
+/** Everything the host may see. */
+export type HostView = {
+  code: string;
+  teams: [Team, Team];
+  players: Player[];
+  activeGame: BuiltGameId | null;
+  games: GameStates;
+  undoCount: { [G in BuiltGameId]: number };
+  content: Question[];
+  serverNow: number;
+};
+
+/** What the TV may see. Built on the server; never holds secrets. */
+export type PublicView = {
+  code: string;
+  teams: [Team, Team];
+  activeGame: BuiltGameId | null;
+  game: { [G in BuiltGameId]: { id: G; state: GamePublics[G] } }[BuiltGameId] | null;
+  serverNow: number;
+};
+
+export type BuzzRoster = { code: string; teams: [Team, Team]; players: Player[] };
+
+/** What one player's phone sees. */
+export type BuzzView = {
+  code: string;
+  me: Player;
+  team: Team;
+  /** What the button does right now. */
+  state: "idle" | "open" | "mine" | "other" | "locked";
+  /** Who got the turn, when someone did. */
+  responder: string | null;
+  gameName: string | null;
+  serverNow: number;
+};
+
+export type Ack<T = undefined> = (res: { ok: true; data: T } | { ok: false; error: string }) => void;
+
+export type ClientToServer = {
+  "host:create": (ack: Ack<{ code: string; token: string }>) => void;
+  "host:join": (p: { code: string; token: string }, ack: Ack) => void;
+  "host:act": (action: SessionAction, ack: Ack) => void;
+  "content:save": (q: QuestionDraft, ack: Ack<{ id: string }>) => void;
+  "content:delete": (id: string, ack: Ack) => void;
+  "display:join": (p: { code: string }, ack: Ack) => void;
+  "buzz:roster": (p: { code: string }, ack: Ack<BuzzRoster>) => void;
+  "buzz:join": (p: { code: string; playerId: string }, ack: Ack) => void;
+  "buzz:press": (ack: Ack) => void;
+};
+
+export type ServerToClient = {
+  "host:state": (v: HostView) => void;
+  "display:state": (v: PublicView) => void;
+  "buzz:state": (v: BuzzView) => void;
+  "session:gone": () => void;
+};
+
+export const GAME_NAMES: Record<GameId, string> = {
+  football: "معلومات كورة",
+  letters: "حروف",
+  sinJeem: "سين جيم",
+  top10: "توب 10",
+  possession: "الاستحواذ",
+};
+
+export const TEAM_COLORS: [string, string] = ["#38bdf8", "#fb923c"];

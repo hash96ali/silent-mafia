@@ -78,3 +78,16 @@ Secrets: clients never receive another player's role (except Mafia teammates, de
 Reconnection: the seat token is kept in `localStorage`. A refreshed or re-woken phone reclaims its seat automatically. If the host is offline for 30s, host passes to another connected player.
 
 Limits: a single server instance; restarting it ends all games.
+
+## Challenge games (فعاليات استراحة التحدي)
+
+Two-team games for a host and a TV, next to Mafia on the home page. Plan, decisions and open rule questions: [docs/challenge-games-plan.md](docs/challenge-games-plan.md).
+
+- `/host` is the host's control panel (laptop or tablet): teams and players, question bank, and each game's controls. It sees answers and secrets.
+- `/display/<code>` is the TV. It only receives the public view (built on the server) and can't change anything.
+- `/buzz/<code>` is a player's phone buzzer: pick your name once, then one big button.
+- Run the server on the host's laptop and open the Wi-Fi address on the TV and phones. Sessions and the question bank are saved in `data/` (override with `CHALLENGE_DATA_DIR`), so a refresh or restart keeps the game.
+
+Built so far: سين جيم. Coming next: معلومات كورة (8 subcategories), حروف, توب 10, الاستحواذ.
+
+Code lives in `src/challenge/`: `features/<game>/` holds each game's pure rules and public view, `server/` the sessions, saving and sockets (`/challenge` Socket.io namespace), `ui/` the host, display and buzzer screens.

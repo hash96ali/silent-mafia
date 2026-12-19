@@ -3,3 +3,6 @@ node_modules
 next-env.d.ts
 *.tsbuildinfo
 .DS_Store
+
+# Challenge games: saved sessions, question bank and uploads
+/data

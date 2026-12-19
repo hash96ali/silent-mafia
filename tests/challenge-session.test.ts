@@ -1,0 +1,170 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Server } from "socket.io";
+import { io as connect, type Socket } from "socket.io-client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { registerChallengeHandlers } from "@/challenge/server/handlers";
+import { createSession, publicView, reduceSession } from "@/challenge/server/session";
+import { createStore } from "@/challenge/server/store";
+import type { BuzzView, ChallengeSession, HostView, PublicView, SessionAction } from "@/challenge/shared/types";
+
+function apply(s: ChallengeSession, ...actions: SessionAction[]): ChallengeSession {
+  for (const a of actions) {
+    const r = reduceSession(s, a, 5000);
+    if (!r.ok) throw new Error(`${a.type}: ${r.error}`);
+    s = r.session;
+  }
+  return s;
+}
+
+function withTeams(): ChallengeSession {
+  let s = createSession("ABCD", 0);
+  s = apply(s, { type: "player:add", team: 0, name: "علي" }, { type: "player:add", team: 1, name: "فهد" });
+  const [a, b] = s.players;
+  return apply(s, { type: "game", game: "sinJeem", action: { type: "configure", lineup: [[a.id], [b.id]] } });
+}
+
+describe("challenge session", () => {
+  it("manages teams and players", () => {
+    let s = apply(createSession("ABCD", 0), { type: "team:rename", team: 0, name: "  الصقور " }, { type: "player:add", team: 1, name: "سالم" });
+    expect(s.teams[0].name).toBe("الصقور");
+    const id = s.players[0].id;
+    s = apply(s, { type: "player:rename", playerId: id, name: "سالم ٢" }, { type: "player:move", playerId: id, team: 0 });
+    expect(s.players[0]).toMatchObject({ name: "سالم ٢", team: 0 });
+    s = apply(s, { type: "player:remove", playerId: id });
+    expect(s.players).toHaveLength(0);
+  });
+
+  it("undo restores the previous game state, including the score", () => {
+    let s = withTeams();
+    const [a] = s.players;
+    s = apply(
+      s,
+      { type: "game", game: "sinJeem", action: { type: "start" } },
+      { type: "game", game: "sinJeem", action: { type: "load", question: { id: null, text: "س", answer: "ج", notes: "" } } },
+      { type: "game", game: "sinJeem", action: { type: "open-buzzers" } },
+      { type: "game", game: "sinJeem", action: { type: "buzz", playerId: a.id } },
+      { type: "game", game: "sinJeem", action: { type: "judge", correct: true } },
+    );
+    expect(s.games.sinJeem.scores).toEqual([1, 0]);
+    s = apply(s, { type: "game:undo", game: "sinJeem" });
+    expect(s.games.sinJeem.scores).toEqual([0, 0]);
+    expect(s.games.sinJeem.stage).toBe("answering");
+  });
+
+  it("can't remove a player who is in a running game", () => {
+    let s = withTeams();
+    s = apply(s, { type: "game", game: "sinJeem", action: { type: "start" } });
+    expect(reduceSession(s, { type: "player:remove", playerId: s.players[0].id }, 1).ok).toBe(false);
+  });
+
+  it("the public view never carries the host token", () => {
+    const s = withTeams();
+    expect(JSON.stringify(publicView(s, 0))).not.toContain(s.hostToken);
+  });
+});
+
+describe("host, display and buzzers over sockets", () => {
+  let io: Server;
+  let url: string;
+  let dir: string;
+  const sockets: Socket[] = [];
+
+  beforeAll(async () => {
+    dir = mkdtempSync(path.join(tmpdir(), "challenge-"));
+    const http = createServer();
+    io = new Server(http);
+    registerChallengeHandlers(io, createStore(dir));
+    await new Promise<void>((r) => http.listen(0, r));
+    url = `http://localhost:${(http.address() as AddressInfo).port}/challenge`;
+  });
+  afterAll(() => {
+    sockets.forEach((s) => s.close());
+    io.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const open = () => {
+    const s = connect(url, { transports: ["websocket"], forceNew: true });
+    sockets.push(s);
+    return s;
+  };
+  type Res<T> = { ok: true; data: T } | { ok: false; error: string };
+  const call = <T = undefined>(s: Socket, ev: string, ...args: unknown[]) => s.timeout(2000).emitWithAck(ev, ...args) as Promise<Res<T>>;
+  const next = <T>(s: Socket, ev: string, until: (v: T) => boolean = () => true) =>
+    new Promise<T>((resolve) => {
+      const h = (v: T) => {
+        if (until(v)) {
+          s.off(ev, h);
+          resolve(v);
+        }
+      };
+      s.on(ev, h);
+    });
+
+  it("syncs a Sin Jeem round across host, TV and phones, keeping the answer private", async () => {
+    const host = open();
+    const created = await call<{ code: string; token: string }>(host, "host:create");
+    if (!created.ok) throw new Error(created.error);
+    const { code, token } = created.data;
+    expect((await call(host, "host:join", { code, token: "wrong" })).ok).toBe(false);
+    expect((await call(host, "host:join", { code, token })).ok).toBe(true);
+
+    const act = (a: SessionAction) => call(host, "host:act", a);
+    await act({ type: "player:add", team: 0, name: "علي" });
+    let hv = next<HostView>(host, "host:state", (v) => v.players.length === 2);
+    await act({ type: "player:add", team: 1, name: "فهد" });
+    const [ali, fahad] = (await hv).players;
+
+    // The TV joins with only the code, and can't send host actions.
+    const tv = open();
+    expect((await call(tv, "display:join", { code })).ok).toBe(true);
+    expect((await call(tv, "host:act", { type: "team:rename", team: 0, name: "x" })).ok).toBe(false);
+
+    const phoneA = open();
+    const phoneB = open();
+    expect((await call(phoneA, "buzz:join", { code, playerId: ali.id })).ok).toBe(true);
+    expect((await call(phoneB, "buzz:join", { code, playerId: fahad.id })).ok).toBe(true);
+
+    await act({ type: "display:show", game: "sinJeem" });
+    await act({ type: "game", game: "sinJeem", action: { type: "configure", lineup: [[ali.id], [fahad.id]] } });
+    await act({ type: "game", game: "sinJeem", action: { type: "start" } });
+    await act({ type: "game", game: "sinJeem", action: { type: "load", question: { id: null, text: "عاصمة اليابان؟", answer: "طوكيو", notes: "" } } });
+
+    const tvOpen = next<PublicView>(tv, "display:state", (v) => v.game?.state.stage === "buzzing");
+    const phoneOpen = next<BuzzView>(phoneB, "buzz:state", (v) => v.state === "open");
+    await act({ type: "game", game: "sinJeem", action: { type: "open-buzzers" } });
+    const shown = await tvOpen;
+    expect(shown.game?.state.question).toBe("عاصمة اليابان؟");
+    expect(JSON.stringify(shown)).not.toContain("طوكيو");
+    await phoneOpen;
+
+    // Fahad presses first; Ali's later press is refused.
+    const mine = next<BuzzView>(phoneB, "buzz:state", (v) => v.state === "mine");
+    expect((await call(phoneB, "buzz:press")).ok).toBe(true);
+    expect((await call(phoneA, "buzz:press")).ok).toBe(false);
+    await mine;
+
+    const scored = next<PublicView>(tv, "display:state", (v) => v.game?.state.scores[1] === 1);
+    await act({ type: "game", game: "sinJeem", action: { type: "judge", correct: true } });
+    const after = await scored;
+    expect(after.game?.state.answer).toBe("طوكيو");
+
+    // A reconnecting TV gets the current state straight away.
+    const tv2 = open();
+    const first = next<PublicView>(tv2, "display:state");
+    await call(tv2, "display:join", { code });
+    expect((await first).game?.state.scores).toEqual([0, 1]);
+  });
+
+  it("keeps sessions after a server restart", async () => {
+    const store = createStore(dir);
+    const s = createSession("WXYZ", Date.now());
+    store.put(s);
+    store.flush();
+    expect(createStore(dir).get("WXYZ")?.hostToken).toBe(s.hostToken);
+  });
+});

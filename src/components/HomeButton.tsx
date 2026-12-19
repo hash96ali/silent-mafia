@@ -20,7 +20,7 @@ export function HomeButton({ inGame }: { inGame: boolean }) {
     await call("room:leave"); // best effort: still leave locally if the network is down
     clearSession();
     setFlash("خرجت من الغرفة.");
-    router.replace("/");
+    router.replace("/mafia");
   }
 
   return (

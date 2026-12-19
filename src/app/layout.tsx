@@ -5,8 +5,8 @@ import "./globals.css";
 const cairo = Cairo({ subsets: ["arabic", "latin"], weight: ["400", "600", "700", "900"], variable: "--font-cairo" });
 
 export const metadata: Metadata = {
-  title: "المافيا · ليلة الغموض",
-  description: "مدير صامت للعبة المافيا. كل لاعب يلعب من هاتفه.",
+  title: "فعاليات استراحة التحدي",
+  description: "ألعاب استراحة التحدي، كل واحد يلعب من جواله.",
 };
 
 export const viewport: Viewport = {

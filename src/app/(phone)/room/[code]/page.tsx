@@ -28,7 +28,7 @@ export default function RoomPage() {
     // device was removed: go home and say why instead of hanging in a dead room.
     if (status === "ended" || status === "closed") {
       setFlash(status === "closed" && closedReason ? closedReason : SESSION_ENDED_MESSAGE);
-      router.replace("/");
+      router.replace("/mafia");
     }
   }, [status, code, router, closedReason]);
 

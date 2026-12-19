@@ -185,3 +185,49 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* ---- Challenge games: TV display ---- */
+.tv-bg {
+  background:
+    radial-gradient(70% 50% at 50% -10%, rgb(251 191 36 / 0.16), transparent 70%),
+    radial-gradient(60% 60% at 0% 110%, rgb(56 189 248 / 0.14), transparent 60%),
+    radial-gradient(60% 60% at 100% 110%, rgb(251 146 60 / 0.14), transparent 60%),
+    #05050a;
+}
+.tv-rise { animation: tv-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.tv-pop { animation: tv-pop 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.tv-pulse { animation: tv-pulse 1s ease-in-out infinite; }
+.tv-flash { animation: tv-flash 1.6s ease-out both; }
+.tv-confetti span {
+  position: absolute;
+  top: -5vh;
+  width: 0.9vw;
+  height: 1.8vw;
+  border-radius: 2px;
+  animation: tv-fall linear infinite;
+}
+@keyframes tv-rise {
+  from { opacity: 0; transform: translateY(3vh) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tv-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); filter: brightness(1.6); }
+  100% { transform: scale(1); }
+}
+@keyframes tv-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.75; transform: scale(1.04); }
+}
+@keyframes tv-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes tv-fall {
+  to { transform: translateY(110vh) rotate(720deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-rise, .tv-pop, .tv-pulse, .tv-confetti span { animation: none; }
+}

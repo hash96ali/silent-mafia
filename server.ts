@@ -2,6 +2,9 @@ import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import next from "next";
 import { Server } from "socket.io";
+import path from "node:path";
+import { registerChallengeHandlers } from "./src/challenge/server/handlers";
+import { createStore } from "./src/challenge/server/store";
 import { registerSocketHandlers } from "./src/server/socketHandlers";
 import type { ClientToServerEvents, ServerToClientEvents, SocketData } from "./src/shared/types";
 
@@ -23,6 +26,15 @@ app.prepare().then(() => {
     pingTimeout: 20_000,
   });
   registerSocketHandlers(io);
+  // Challenge games: own namespace, state saved to CHALLENGE_DATA_DIR (default ./data).
+  const challengeStore = createStore(process.env.CHALLENGE_DATA_DIR ?? path.join(process.cwd(), "data"));
+  registerChallengeHandlers(io, challengeStore);
+  for (const sig of ["SIGINT", "SIGTERM"] as const) {
+    process.once(sig, () => {
+      challengeStore.flush();
+      process.exit(0);
+    });
+  }
 
   httpServer.listen(port, hostname, () => {
     const lan = Object.values(networkInterfaces())
