@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { footballTeamOf, footballUndoable, initFootball, reduceFootball, resetFootball } from "../features/football/logic";
+import { footballDeadline, footballTeamOf, footballUndoable, initFootball, reduceFootball, resetFootball } from "../features/football/logic";
 import { footballPublic } from "../features/football/public";
 import type { FootballAction } from "../features/football/types";
 import { initSinJeem, reduceSinJeem, resetSinJeem, sinJeemPublic, teamOf } from "../features/sin-jeem/logic";
@@ -207,4 +207,10 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
     gameName: s.activeGame ? GAME_NAMES[s.activeGame] : null,
     serverNow: now,
   };
+}
+
+/** When the server must next act on its own for this session (a timer that moves the game on), if ever. */
+export function sessionDeadline(s: ChallengeSession): { at: number; action: SessionAction } | null {
+  const d = footballDeadline(s.games.football);
+  return d ? { at: d.at, action: { type: "game", game: "football", action: d.action } } : null;
 }

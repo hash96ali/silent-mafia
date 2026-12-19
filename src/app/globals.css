@@ -246,3 +246,16 @@ body {
 .fb-eq {
   animation: fb-eq 0.9s ease-in-out infinite;
 }
+
+/* بدون كلام: zoom into the chosen number. */
+.fb-zoom { animation: fb-zoom 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.fb-zoom-ring { animation: fb-ring 1.4s ease-out 0.3s both; }
+@keyframes fb-zoom {
+  0% { transform: scale(0.25); opacity: 0; filter: blur(12px); }
+  55% { transform: scale(1.12); opacity: 1; filter: blur(0); }
+  100% { transform: scale(1); }
+}
+@keyframes fb-ring {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
+}

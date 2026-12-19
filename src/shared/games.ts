@@ -31,7 +31,7 @@ export const GAMES: GameEntry[] = [
     id: "football",
     name: "معلومات كورة",
     tagline: "٨ فئات",
-    description: "الهبد، التمثيل، كلمة السر، المزاد، صوت معلق، بنك، من اللاعب، مسيرة لاعب.",
+    description: "الهبد، بدون كلام، كلمة السر، المزاد، صوت معلق، بنك، من اللاعب، مسيرة لاعب.",
     players: "فريقان · لاعبان لكل فريق",
     href: "/host?game=football",
     glow: "34 197 94",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { habdScore, initFootball, reduceFootball, resetFootball, type FootballCtx } from "@/challenge/features/football/logic";
+import { footballDeadline, habdScore, initFootball, reduceFootball, resetFootball, type FootballCtx } from "@/challenge/features/football/logic";
 import { footballPublic } from "@/challenge/features/football/public";
 import type { FootballAction, FootballState, SubActions, SubId } from "@/challenge/features/football/types";
 import type { Player } from "@/challenge/shared/types";
@@ -120,7 +120,7 @@ describe("الهبد", () => {
   });
 });
 
-describe("التمثيل", () => {
+describe("بدون كلام", () => {
   const list = ["ميسي", "رونالدو", "نيمار"];
 
   it("alternates teams, keeps the identity secret, and gives the steal to the other team", () => {
@@ -166,6 +166,46 @@ describe("التمثيل", () => {
   });
 });
 
+describe("بدون كلام: picking a number", () => {
+  it("the team picks a number, the TV sees which numbers are left but no names, and the clock waits for the host", () => {
+    let s = started(["acting"]);
+    s = run(s, sub("acting", { type: "set-list", names: ["ميسي", "رونالدو", "صلاح"] }));
+    s = run(s, sub("acting", { type: "pick", num: 2 }));
+    let tv = footballPublic(s, players).current;
+    expect(tv).toMatchObject({ stage: "ready", number: 2, name: null });
+    expect(JSON.stringify(tv)).not.toContain("رونالدو");
+    expect(s.subs.acting.timer.startedAt).toBeNull();
+    s = run(s, sub("acting", { type: "pick", num: 3 }));
+    expect(s.subs.acting.current?.num).toBe(3);
+    s = run(s, sub("acting", { type: "start" }));
+    expect(s.subs.acting.timer.startedAt).not.toBeNull();
+    s = run(run(s, sub("acting", { type: "correct" })), sub("acting", { type: "next-turn" }));
+    tv = footballPublic(s, players).current;
+    expect(tv).toMatchObject({ numbers: [{ num: 1, used: false }, { num: 2, used: false }, { num: 3, used: true }] });
+    expect(refuse(s, sub("acting", { type: "pick", num: 3 }))).toContain("انلعب");
+    expect(refuse(s, sub("acting", { type: "pick", num: 9 }))).toContain("مو في القائمة");
+  });
+});
+
+describe("كلمة السر: time runs out", () => {
+  it("passes the turn to the other team once, when the 30 seconds are up", () => {
+    let s = started(["password"]);
+    s = run(s, sub("password", { type: "load", secret: { id: null, name: "بنزيما", image: null } }));
+    s = run(s, sub("password", { type: "start", team: 0 }));
+    const d = footballDeadline(s);
+    expect(d?.at).toBe(clock + 30_000);
+    expect(refuse(s, sub("password", { type: "time-up", turns: 1 }))).toContain("ما خلص");
+    clock += 30_000;
+    s = run(s, d!.action);
+    expect(s.subs.password).toMatchObject({ turnTeam: 1, turns: 2 });
+    expect(s.subs.password.timer.startedAt).toBe(clock);
+    // A repeated or late call for the old turn does nothing.
+    expect(refuse(s, sub("password", { type: "time-up", turns: 1 }))).toContain("ما خلص");
+    s = run(s, sub("password", { type: "timer", op: "pause" }));
+    expect(footballDeadline(s)).toBeNull();
+  });
+});
+
 describe("كلمة السر", () => {
   it("alternates 30-second turns until a team gets it, and hides the player until shown", () => {
     let s = started(["password"]);
@@ -194,32 +234,32 @@ describe("كلمة السر", () => {
 });
 
 describe("المزاد", () => {
-  function bidding() {
+  function won() {
     let s = started(["auction"]);
     s = run(s, sub("auction", { type: "load", question: { id: null, text: "لاعبين لعبوا لأرسنال", notes: "" } }));
-    s = run(s, sub("auction", { type: "bid", team: 0, amount: 3 }));
-    expect(refuse(s, sub("auction", { type: "bid", team: 0, amount: 4 }))).toContain("الفريق الثاني");
-    expect(refuse(s, sub("auction", { type: "bid", team: 1, amount: 3 }))).toContain("تزيد");
-    s = run(s, sub("auction", { type: "bid", team: 1, amount: 5 }));
-    expect(refuse(s, sub("auction", { type: "withdraw", team: 1 }))).toContain("الدور");
-    s = run(s, sub("auction", { type: "withdraw", team: 0 }));
+    // The question stays off the TV while the teams bid at the host's screen.
+    expect(refuse(s, sub("auction", { type: "show-question" }))).toContain("الفائز");
+    expect(footballPublic(s, players).current).toMatchObject({ id: "auction", question: null });
+    expect(refuse(s, sub("auction", { type: "set-winner", team: 1, bid: 0 }))).toContain("1 إلى 99");
+    s = run(s, sub("auction", { type: "set-winner", team: 0, bid: 4 }));
+    s = run(s, sub("auction", { type: "set-winner", team: 1, bid: 5 })); // fixed before the clock
     expect(s.subs.auction.winner).toEqual({ team: 1, bid: 5 });
+    expect(footballPublic(s, players).current).toMatchObject({ question: null });
+    s = run(s, sub("auction", { type: "show-question" }));
+    expect(footballPublic(s, players).current).toMatchObject({ question: "لاعبين لعبوا لأرسنال" });
     s = run(s, sub("auction", { type: "start-answering" }));
     expect(s.subs.auction.timer.durationMs).toBe(30_000);
+    expect(refuse(s, sub("auction", { type: "set-winner", team: 0, bid: 3 }))).toContain("السؤال");
     return s;
   }
 
-  it("gives the point to the winner when it reaches its bid", () => {
-    let s = bidding();
-    for (const n of ["هنري", "بيركامب", "فييرا", "أوزيل", "ساكا"]) s = run(s, sub("auction", { type: "add-answer", text: n }));
-    s = run(s, sub("auction", { type: "judge" }));
+  it("gives the point to the winner when it reaches its number", () => {
+    const s = run(won(), sub("auction", { type: "judge", made: true }));
     expect(s.scores).toEqual([0, 1]);
   });
 
   it("gives the point to the other team when the winner falls short", () => {
-    let s = bidding();
-    s = run(s, sub("auction", { type: "add-answer", text: "هنري" }));
-    s = run(s, sub("auction", { type: "judge" }));
+    const s = run(won(), sub("auction", { type: "judge", made: false }));
     expect(s.scores).toEqual([1, 0]);
   });
 });

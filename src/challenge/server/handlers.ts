@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Namespace, Server, Socket } from "socket.io";
 import type { Ack, ChallengeSession, ClientToServer, ServerToClient, SessionAction } from "../shared/types";
-import { buzz, buzzView, createSession, hostView, newCode, publicView, reduceSession } from "./session";
+import { buzz, buzzView, createSession, hostView, newCode, publicView, reduceSession, sessionDeadline } from "./session";
 import type { Store } from "./store";
 
 type Data = { code?: string; role?: "host" | "display" | "buzz"; playerId?: string };
@@ -31,7 +31,28 @@ export function registerChallengeHandlers(io: Server, store: Store, opts: { host
   const hostPassword = opts.hostPassword?.trim() || null;
   const ns = io.of("/challenge") as unknown as NS;
 
+  /** One pending server action per session, such as passing the turn when time runs out. */
+  const deadlines = new Map<string, ReturnType<typeof setTimeout>>();
+  function schedule(s: ChallengeSession): void {
+    clearTimeout(deadlines.get(s.code));
+    deadlines.delete(s.code);
+    const d = sessionDeadline(s);
+    if (!d) return;
+    const t = setTimeout(() => {
+      deadlines.delete(s.code);
+      const cur = store.get(s.code);
+      if (!cur) return;
+      const res = reduceSession(cur, d.action, Date.now());
+      if (!res.ok) return;
+      store.put(res.session);
+      void broadcast(res.session);
+    }, Math.max(0, d.at - Date.now()) + 50);
+    t.unref?.();
+    deadlines.set(s.code, t);
+  }
+
   async function broadcast(s: ChallengeSession): Promise<void> {
+    schedule(s);
     const now = Date.now();
     ns.to(room("host", s.code)).emit("host:state", hostView(s, store.content(), now));
     ns.to(room("display", s.code)).emit("display:state", publicView(s, now));
@@ -78,6 +99,7 @@ export function registerChallengeHandlers(io: Server, store: Store, opts: { host
       if (!s || typeof p.token !== "string" || !sameToken(p.token, s.hostToken)) return ack({ ok: false, error: "الجلسة غير موجودة." });
       sock.data = { code: s.code, role: "host" };
       sock.join(room("host", s.code));
+      schedule(s); // after a restart, pick up a timer that was running
       ack({ ok: true, data: undefined });
       sock.emit("host:state", hostView(s, store.content(), Date.now()));
     });

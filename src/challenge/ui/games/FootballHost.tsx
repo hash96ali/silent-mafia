@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Goal, Minus, Plus, Eye, EyeOff, Flag, Landmark, Mic, MonitorPlay, Pause, Play, RotateCcw, Shuffle, SkipForward, Undo2, Upload, X } from "lucide-react";
+import { ArrowRight, Check, Goal, Minus, Plus, Eye, EyeOff, Flag, Landmark, Mic, MonitorPlay, Pause, Play, RotateCcw, SkipForward, Undo2, Upload, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BANK_QUESTIONS, actingTeam, bankTeam, careerPoints, bankTurns, subTotal, whoPoints } from "../../features/football/logic";
 import type { FootballAction, FootballState, SubActions, SubId } from "../../features/football/types";
@@ -678,7 +678,7 @@ function Acting({ view, s, go, offset }: Ctx) {
   const [editing, setEditing] = useState(a.list.length === 0);
   return (
     <>
-      <RoundHead title="التمثيل" round={a.turn} total={a.total} unit="الدور" aside={<span className="font-bold" style={{ color: view.teams[team].color }}>يمثّل: {view.teams[team].name}</span>} />
+      <RoundHead title={SUB_NAMES.acting} round={a.turn} total={a.total} unit="الدور" aside={<span className="font-bold" style={{ color: view.teams[team].color }}>يمثّل: {view.teams[team].name}</span>} />
       <Card title="قائمة اللاعبين (1 إلى 10)" aside={a.stage === "pick" && <Btn onClick={() => setEditing(!editing)}>{editing ? "إخفاء" : "تعديل"}</Btn>}>
         {editing && a.stage === "pick" ? (
           <form className="grid grid-cols-2 gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("acting", { type: "set-list", names })), setEditing(false))}>
@@ -698,17 +698,34 @@ function Acting({ view, s, go, offset }: Ctx) {
           </p>
         )}
       </Card>
-      {(a.stage === "pick" || a.stage === "ready") && (
-        <Btn tone="primary" className="py-3 text-base" onClick={() => go(sub("acting", { type: "draw" }))}>
-          <Shuffle className="size-5" /> {a.current ? "اسحب رقم ثاني" : "اسحب رقم عشوائي"}
-        </Btn>
+      {(a.stage === "pick" || a.stage === "ready") && a.list.length > 0 && (
+        <Card title={a.current ? "تبي تغيّر الرقم؟" : `${view.teams[team].name} يختار رقم`}>
+          <p className="mb-3 text-xs text-blue-200/60">الأرقام ظاهرة على الشاشة. لما يختارون رقم، اضغط عليه هنا.</p>
+          <div className="grid grid-cols-5 gap-2">
+            {a.list.map(({ num }) => {
+              const used = a.used.includes(num);
+              const on = a.current?.num === num;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  disabled={used}
+                  onClick={() => go(sub("acting", { type: "pick", num }))}
+                  className={`flex h-14 items-center justify-center rounded-lg text-2xl font-black transition ${on ? "bg-[#2f6bff] text-white shadow-[0_0_24px_rgb(47_107_255/0.6)]" : used ? "bg-black/30 text-neutral-600 line-through" : "border border-[#2a4590] bg-[#0d1f52] text-white hover:bg-[#13296b]"}`}
+                >
+                  {used ? <Check className="size-5" /> : num}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
       )}
       {a.current && (
         <Secret title={`رقم ${a.current.num} (يشوفه الممثل بس)`} shown={a.revealed}>
           <RevealOnHold text={a.current.name} />
           {a.stage === "ready" && (
             <Btn tone="primary" className="mt-3 w-full py-3" onClick={() => go(sub("acting", { type: "start" }))}>
-              <Play className="size-4" /> ابدأ الدقيقة
+              <Play className="size-4" /> ابدأ الوقت (60 ثانية)
             </Btn>
           )}
         </Secret>
@@ -824,14 +841,24 @@ function Password({ view, s, go, offset }: Ctx) {
 function Auction({ view, s, go, offset }: Ctx) {
   const a = s.subs.auction;
   const [text, setText] = useState("");
-  const [bid, setBid] = useState("");
-  const [answer, setAnswer] = useState("");
-  const last = a.bids[a.bids.length - 1];
-  const turn: TeamIndex | null = last ? (last.team === 0 ? 1 : 0) : null;
+  // The picker resets each round; until touched it follows the saved winner.
+  const [pick, setPick] = useState<{ round: number; team: TeamIndex | null; bid: string | null }>({ round: a.round, team: null, bid: null });
+  const mine = pick.round === a.round ? pick : { round: a.round, team: null, bid: null };
+  const team = mine.team;
+  const bidText = mine.bid ?? (a.winner ? String(a.winner.bid) : "");
+  const bid = Number(bidText);
+  const bidOk = Number.isInteger(bid) && bid >= 1 && bid <= 99;
+  const setTeam = (t: TeamIndex) => setPick({ ...mine, team: t });
+  const typeBid = (v: string) => setPick({ ...mine, bid: v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "").slice(0, 2) });
+  const stepBid = (by: number) => setPick({ ...mine, bid: String(Math.min(99, Math.max(1, (bidOk ? bid : 0) + by))) });
+  const picking = a.stage === "bidding" || a.stage === "won";
+  const chosen = team ?? a.winner?.team ?? null;
+  const changed = !a.winner || a.winner.team !== chosen || a.winner.bid !== bid;
+  const confirm = () => chosen !== null && bidOk && changed && go(sub("auction", { type: "set-winner", team: chosen, bid }));
   return (
     <>
       <RoundHead title="المزاد" round={a.round} total={a.total} />
-      {(a.stage === "pick" || (a.stage === "bidding" && !a.bids.length)) && (
+      {(a.stage === "pick" || a.stage === "bidding") && (
         <Card title={a.question ? "غيّر السؤال" : "اختر السؤال"}>
           <BankList view={view} subId="auction" used={[]} onPick={(q) => go(sub("auction", { type: "load", question: { id: q.id, text: q.text, notes: q.notes } }))} />
           <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("auction", { type: "load", question: { id: null, text, notes: "" } })), setText(""))}>
@@ -844,66 +871,68 @@ function Auction({ view, s, go, offset }: Ctx) {
       )}
       {a.question && (
         <Secret shown={a.questionShown}>
-          <p className="text-xl font-bold text-white">{a.question.text}</p>
-          {!a.questionShown && (
-            <Btn className="mt-3" onClick={() => go(sub("auction", { type: "show-question" }))}>
-              <Eye className="size-4" /> اعرض السؤال
-            </Btn>
-          )}
+          <p className="text-2xl leading-relaxed font-bold text-white">{a.question.text}</p>
+          {a.stage === "bidding" && <p className="mt-2 text-sm text-blue-200/70">خلّ لاعب من كل فريق يجي يشوف السؤال هنا ويتزايدون.</p>}
         </Secret>
       )}
-      {a.stage === "bidding" && (
-        <Card title={turn === null ? "أول مزايدة" : `الدور على ${view.teams[turn].name}: يزيد أو ينسحب`}>
-          {a.bids.length > 0 && (
-            <p className="mb-3 flex flex-wrap gap-2 text-sm">
-              {a.bids.map((b, i) => (
-                <span key={i} className="rounded-full px-3 py-1 font-bold text-black" style={{ background: view.teams[b.team].color }}>
-                  {b.amount}
-                </span>
-              ))}
-            </p>
-          )}
-          <input className={`${field} mb-2`} type="number" min={1} max={99} placeholder={last ? `أكثر من ${last.amount}` : "كم إجابة؟"} value={bid} onChange={(e) => setBid(e.target.value)} />
-          <TeamButtons view={view} label={(n) => `${n} يزايد`} disabled={(t) => !bid || (turn !== null && t !== turn)} onPick={(t) => (go(sub("auction", { type: "bid", team: t, amount: Number(bid) })), setBid(""))} />
-          {turn !== null && (
-            <Btn tone="bad" className="mt-2 w-full" onClick={() => go(sub("auction", { type: "withdraw", team: turn }))}>
-              {view.teams[turn].name} ينسحب
-            </Btn>
-          )}
+      {picking && (
+        <Card title="مين فاز بالمزاد؟">
+          <div className="flex gap-2">
+            {TEAMS.map((t) => (
+              <button key={t} type="button" onClick={() => setTeam(t)} className={`flex-1 rounded-xl border-2 py-3 text-lg font-black transition ${chosen === t ? "text-[#0a1840]" : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"}`} style={chosen === t ? { background: view.teams[t].color, borderColor: view.teams[t].color } : undefined}>
+                {view.teams[t].name}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-white/5 p-2">
+            <span className="ps-2 text-sm text-blue-100/80">العدد</span>
+            <div className="flex items-center gap-2">
+              <Btn onClick={() => stepBid(-1)} aria-label="أقل">
+                <Minus className="size-4" />
+              </Btn>
+              <input
+                dir="ltr"
+                inputMode="numeric"
+                placeholder="؟"
+                aria-label="العدد"
+                value={bidText}
+                onChange={(e) => typeBid(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && confirm()}
+                className="w-20 rounded-lg border border-white/15 bg-[#0a1840] py-1 text-center text-3xl font-black text-white tabular-nums outline-none focus:border-[#2f6bff]"
+              />
+              <Btn onClick={() => stepBid(1)} aria-label="أكثر">
+                <Plus className="size-4" />
+              </Btn>
+            </div>
+          </div>
+          <Btn tone="primary" className="mt-3 w-full py-3" disabled={chosen === null || !bidOk || !changed} onClick={confirm}>
+            <Check className="size-4" /> {a.winner ? "عدّل" : "ثبّت"}{chosen !== null && bidOk ? `: ${view.teams[chosen].name} لازم يجيب ${bid}` : ""}
+          </Btn>
         </Card>
       )}
-      {a.winner && a.stage !== "over" && (
-        <Card title={`${view.teams[a.winner.team].name} لازم يجيب ${a.winner.bid} إجابات`}>
-          {a.stage === "won" ? (
-            <Btn tone="primary" className="w-full py-3" onClick={() => go(sub("auction", { type: "start-answering" }))}>
-              <Play className="size-4" /> ابدأ الـ 30 ثانية
+      {a.winner && (a.stage === "won" || a.stage === "answering") && (
+        <Card title={`${view.teams[a.winner.team].name} لازم يجيب ${a.winner.bid}`}>
+          <div className="grid grid-cols-2 gap-2">
+            <Btn className="py-3" disabled={a.questionShown} onClick={() => go(sub("auction", { type: "show-question" }))}>
+              {a.questionShown ? <><Check className="size-4" /> السؤال على الشاشة</> : <><Eye className="size-4" /> اظهر السؤال</>}
             </Btn>
-          ) : (
-            <>
-              <Countdown timer={a.timer} offset={offset} onOp={(op) => go(sub("auction", { type: "timer", op }))} />
-              <form className="mt-3 flex gap-2" onSubmit={(e) => (e.preventDefault(), go(sub("auction", { type: "add-answer", text: answer })), setAnswer(""))}>
-                <input className={field} placeholder="إجابة صحيحة" value={answer} onChange={(e) => setAnswer(e.target.value)} autoFocus />
-                <Btn type="submit" tone="good" disabled={!answer.trim()}>
-                  <Check className="size-4" />
-                </Btn>
-              </form>
-              <ol className="mt-3 flex flex-wrap gap-2">
-                {a.answers.map((x, i) => (
-                  <li key={i}>
-                    <button type="button" onClick={() => go(sub("auction", { type: "remove-answer", index: i }))} className="rounded-full bg-emerald-400/15 px-3 py-1 text-sm text-emerald-200 hover:bg-rose-500/20">
-                      {i + 1}. {x} ✕
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-3 text-lg font-bold text-white">
-                {a.answers.length} / {a.winner.bid}
-              </p>
-              <Btn tone="primary" className="mt-3 w-full py-3" onClick={() => go(sub("auction", { type: "judge" }))}>
-                احسب النتيجة
+            {a.stage === "won" ? (
+              <Btn tone="primary" className="py-3" onClick={() => go(sub("auction", { type: "start-answering" }))}>
+                <Play className="size-4" /> ابدأ العداد (30 ثانية)
               </Btn>
-            </>
-          )}
+            ) : (
+              <Countdown timer={a.timer} offset={offset} onOp={(op) => go(sub("auction", { type: "timer", op }))} />
+            )}
+          </div>
+          <p className="mt-4 mb-2 text-sm text-blue-100/80">حققوا العدد؟</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Btn tone="good" className="py-3" onClick={() => go(sub("auction", { type: "judge", made: true }))}>
+              <Check className="size-4" /> حققوا
+            </Btn>
+            <Btn tone="bad" className="py-3" onClick={() => go(sub("auction", { type: "judge", made: false }))}>
+              <X className="size-4" /> ما حققوا
+            </Btn>
+          </div>
         </Card>
       )}
       {a.stage === "over" && (

@@ -70,7 +70,7 @@ export function initPassword(total = FOOTBALL_DEFAULTS.rounds): PasswordState {
   return { round: 1, total, done: false, stage: "pick", secret: null, shown: false, turnTeam: 0, turns: 0, timer: makeTimer(FOOTBALL_DEFAULTS.passwordSec), result: null };
 }
 export function initAuction(total = FOOTBALL_DEFAULTS.rounds): AuctionState {
-  return { round: 1, total, done: false, stage: "pick", question: null, questionShown: false, bids: [], winner: null, answers: [], timer: makeTimer(FOOTBALL_DEFAULTS.auctionSec), result: null };
+  return { round: 1, total, done: false, stage: "pick", question: null, questionShown: false, winner: null, timer: makeTimer(FOOTBALL_DEFAULTS.auctionSec), result: null };
 }
 export function initCommentator(total = FOOTBALL_DEFAULTS.rounds): CommentatorState {
   return { round: 1, total, done: false, stage: "pick", clip: null, playback: { playing: false, startedAt: null, offset: 0, seq: 0 }, answerShown: false, result: null };
@@ -180,7 +180,7 @@ export function reduceHabd(s: HabdState, a: HabdAction, ctx: SubCtx): SubResult<
   return err("طلب غير معروف.");
 }
 
-// ======================= التمثيل =======================
+// ======================= بدون كلام (acting) =======================
 
 /** Team 1 acts first, then the turns alternate. */
 export const actingTeam = (turn: number): TeamIndex => ((turn - 1) % 2 === 0 ? 0 : 1);
@@ -196,27 +196,35 @@ export function reduceActing(s: ActingState, a: ActingAction, ctx: SubCtx): SubR
       return okS({ ...s, list, used: s.used.filter((n) => list.some((x) => x.num === n)) });
     }
     case "draw": {
-      if (s.stage !== "pick" && s.stage !== "ready") return err("السحب قبل بداية التمثيل فقط.");
+      if (s.stage !== "pick" && s.stage !== "ready") return err("السحب قبل بداية الدور فقط.");
       const left = s.list.filter((x) => !s.used.includes(x.num) && x.num !== s.current?.num);
       if (!left.length) return err(s.list.length ? "كل الأسماء انلعبت. أضف أسماء جديدة للقائمة." : "أضف أسماء اللاعبين للقائمة أولًا.");
       const pick = left[Math.floor(ctx.rng() * left.length) % left.length];
       return okS({ ...s, stage: "ready", current: pick, revealed: false, timer: makeTimer(FOOTBALL_DEFAULTS.actingSec) });
     }
+    case "pick": {
+      if (s.stage !== "pick" && s.stage !== "ready") return err("اختيار الرقم قبل بداية الدور فقط.");
+      if (!s.list.length) return err("أضف أسماء اللاعبين للقائمة أولًا.");
+      const pick = s.list.find((x) => x.num === a.num);
+      if (!pick) return err("الرقم مو في القائمة.");
+      if (s.used.includes(pick.num)) return err("الرقم هذا انلعب.");
+      return okS({ ...s, stage: "ready", current: pick, revealed: false, timer: makeTimer(FOOTBALL_DEFAULTS.actingSec) });
+    }
     case "start":
-      if (s.stage !== "ready" || !s.current) return err("اسحب لاعب أولًا.");
+      if (s.stage !== "ready" || !s.current) return err("اختر رقم أولًا.");
       return okS({ ...s, stage: "acting", used: [...s.used, s.current.num], timer: startTimer(makeTimer(FOOTBALL_DEFAULTS.actingSec), ctx.now) });
     case "correct":
-      if (s.stage !== "acting") return err("التمثيل لم يبدأ.");
-      return okS({ ...s, stage: "over", result: team, revealed: true, timer: pauseTimer(s.timer, ctx.now) }, { award: point(team), log: `التمثيل: ${ctx.teamName(team)} عرف ${s.current?.name ?? ""} (+1)` });
+      if (s.stage !== "acting") return err("الدور لم يبدأ.");
+      return okS({ ...s, stage: "over", result: team, revealed: true, timer: pauseTimer(s.timer, ctx.now) }, { award: point(team), log: `بدون كلام: ${ctx.teamName(team)} عرف ${s.current?.name ?? ""} (+1)` });
     case "fail":
-      if (s.stage !== "acting") return err("التمثيل لم يبدأ.");
+      if (s.stage !== "acting") return err("الدور لم يبدأ.");
       return okS({ ...s, stage: "steal", timer: startTimer(makeTimer(FOOTBALL_DEFAULTS.stealSec), ctx.now) });
     case "steal": {
       if (s.stage !== "steal") return err("فرصة الخصم لم تبدأ.");
       const thief = other(team);
       const base = { ...s, stage: "over" as const, revealed: true, timer: pauseTimer(s.timer, ctx.now) };
-      if (a.correct) return okS({ ...base, result: thief }, { award: point(thief), log: `التمثيل: ${ctx.teamName(thief)} خطف ${s.current?.name ?? ""} (+1)` });
-      return okS({ ...base, result: null }, { log: `التمثيل: ما أحد عرف ${s.current?.name ?? ""}` });
+      if (a.correct) return okS({ ...base, result: thief }, { award: point(thief), log: `بدون كلام: ${ctx.teamName(thief)} خطف ${s.current?.name ?? ""} (+1)` });
+      return okS({ ...base, result: null }, { log: `بدون كلام: ما أحد عرف ${s.current?.name ?? ""}` });
     }
     case "reveal":
       if (!s.current) return err("لا يوجد لاعب.");
@@ -252,6 +260,10 @@ export function reducePassword(s: PasswordState, a: PasswordAction, ctx: SubCtx)
     case "next-turn":
       if (s.stage !== "playing") return err("الجولة لم تبدأ.");
       return okS({ ...s, turnTeam: other(s.turnTeam), turns: s.turns + 1, timer: fresh() });
+    case "time-up":
+      // When the turn's time runs out, the other team's turn starts at once.
+      if (s.stage !== "playing" || a.turns !== s.turns || s.timer.startedAt === null || remaining(s.timer, ctx.now) > 0) return err("الوقت ما خلص.");
+      return okS({ ...s, turnTeam: other(s.turnTeam), turns: s.turns + 1, timer: fresh() }, { log: `كلمة السر: خلص وقت ${ctx.teamName(s.turnTeam)}، الدور لـ ${ctx.teamName(other(s.turnTeam))}` });
     case "correct":
       if (s.stage !== "playing") return err("الجولة لم تبدأ.");
       return okS({ ...s, stage: "over", result: s.turnTeam, timer: pauseTimer(s.timer, ctx.now) }, { award: point(s.turnTeam), log: `كلمة السر: ${ctx.teamName(s.turnTeam)} عرف ${s.secret?.name ?? ""} (+1)` });
@@ -277,49 +289,32 @@ export function reducePassword(s: PasswordState, a: PasswordAction, ctx: SubCtx)
 // ======================= المزاد =======================
 
 export function reduceAuction(s: AuctionState, a: AuctionAction, ctx: SubCtx): SubResult<AuctionState> {
-  const last = s.bids[s.bids.length - 1];
   switch (a.type) {
     case "load": {
-      if (s.stage !== "pick" && !(s.stage === "bidding" && s.bids.length === 0)) return err("أنهِ الجولة الحالية أولًا.");
+      if (s.stage !== "pick" && s.stage !== "bidding") return err("أنهِ الجولة الحالية أولًا.");
       const text = cleanText(a.question?.text, 1000);
       if (!text) return err("اكتب السؤال.");
-      return okS({ ...s, stage: "bidding", question: { id: a.question.id ?? null, text, notes: cleanText(a.question.notes, 1000) }, questionShown: false, bids: [], winner: null, answers: [], result: null });
+      return okS({ ...s, stage: "bidding", question: { id: a.question.id ?? null, text, notes: cleanText(a.question.notes, 1000) }, questionShown: false, winner: null, result: null });
+    }
+    case "set-winner": {
+      // The host can fix the winner or the number until the clock starts.
+      if (s.stage !== "bidding" && s.stage !== "won") return err("اختر السؤال أولًا.");
+      if (!isTeam(a.team)) return err("اختر الفريق.");
+      const bid = Number(a.bid);
+      if (!Number.isInteger(bid) || bid < 1 || bid > 99) return err("العدد رقم من 1 إلى 99.");
+      return okS({ ...s, stage: "won", winner: { team: a.team, bid } }, { log: `المزاد: ${ctx.teamName(a.team)} فاز بالمزاد على ${bid}` });
     }
     case "show-question":
-      if (!s.question) return err("لا يوجد سؤال.");
+      if (s.stage !== "won" && s.stage !== "answering" && s.stage !== "over") return err("حدد الفائز بالمزاد أولًا.");
       return okS({ ...s, questionShown: true });
-    case "bid": {
-      if (s.stage !== "bidding") return err("المزايدة مقفلة.");
-      if (!isTeam(a.team)) return err("اختر الفريق.");
-      const amount = Number(a.amount);
-      if (!Number.isInteger(amount) || amount < 1 || amount > 99) return err("المزايدة رقم من 1 إلى 99.");
-      if (last && last.team === a.team) return err("الدور على الفريق الثاني: يزيد أو ينسحب.");
-      if (last && amount <= last.amount) return err(`لازم تزيد على ${last.amount}.`);
-      return okS({ ...s, bids: [...s.bids, { team: a.team, amount }] });
-    }
-    case "withdraw":
-      if (s.stage !== "bidding") return err("المزايدة مقفلة.");
-      if (!last) return err("ما فيه مزايدة للحين.");
-      if (!isTeam(a.team) || a.team === last.team) return err("الفريق اللي عليه الدور هو اللي ينسحب.");
-      return okS({ ...s, stage: "won", winner: { team: last.team, bid: last.amount }, questionShown: true }, { log: `المزاد: ${ctx.teamName(last.team)} فاز بالمزاد على ${last.amount}` });
     case "start-answering":
       if (s.stage !== "won") return err("حدد الفائز بالمزاد أولًا.");
       return okS({ ...s, stage: "answering", timer: startTimer(makeTimer(FOOTBALL_DEFAULTS.auctionSec), ctx.now) });
-    case "add-answer": {
-      if (s.stage !== "answering") return err("الإجابات لم تبدأ.");
-      const text = cleanText(a.text, 100);
-      if (!text) return err("اكتب الإجابة.");
-      return okS({ ...s, answers: [...s.answers, text] });
-    }
-    case "remove-answer":
-      if (s.stage !== "answering") return err("الإجابات لم تبدأ.");
-      return okS({ ...s, answers: s.answers.filter((_, i) => i !== a.index) });
     case "judge": {
-      if (s.stage !== "answering" || !s.winner) return err("الإجابات لم تبدأ.");
-      const made = s.answers.length >= s.winner.bid;
-      const team = made ? s.winner.team : other(s.winner.team);
-      const why = made ? `وصل ${s.answers.length} من ${s.winner.bid}` : `ما وصل (${s.answers.length} من ${s.winner.bid})`;
-      return okS({ ...s, stage: "over", result: team, timer: pauseTimer(s.timer, ctx.now) }, { award: point(team), log: `المزاد: ${ctx.teamName(s.winner.team)} ${why}. النقطة لـ${ctx.teamName(team)}` });
+      if ((s.stage !== "answering" && s.stage !== "won") || !s.winner) return err("حدد الفائز بالمزاد أولًا.");
+      const team = a.made ? s.winner.team : other(s.winner.team);
+      const why = a.made ? `حقق ${s.winner.bid}` : `ما حقق ${s.winner.bid}`;
+      return okS({ ...s, stage: "over", result: team, questionShown: true, timer: pauseTimer(s.timer, ctx.now) }, { award: point(team), log: `المزاد: ${ctx.teamName(s.winner.team)} ${why}. النقطة لـ${ctx.teamName(team)}` });
     }
     case "timer": {
       if (s.stage !== "answering") return err("الإجابات لم تبدأ.");
@@ -691,4 +686,15 @@ export function footballUndoable(a: FootballAction): boolean {
   if (a.type !== "sub") return true;
   const t = (a.action as { type: string }).type;
   return !["timer", "play", "pause", "replay"].includes(t);
+}
+
+/**
+ * The next moment the server must act by itself, if any: when كلمة السر's
+ * 30 seconds run out, the turn passes to the other team.
+ */
+export function footballDeadline(s: FootballState): { at: number; action: FootballAction } | null {
+  if (s.status !== "playing" || s.current !== "password" || s.briefing) return null;
+  const p = s.subs.password;
+  if (p.stage !== "playing" || p.timer.startedAt === null) return null;
+  return { at: p.timer.startedAt + p.timer.remainingMs, action: { type: "sub", sub: "password", action: { type: "time-up", turns: p.turns } } };
 }

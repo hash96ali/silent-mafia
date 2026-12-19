@@ -21,9 +21,9 @@ The five live team games for فعاليات استراحة التحدي: Footbal
 
 - Every subcategory round won is 1 Football Information point (Acting, Password, Auction, Commentator Voice, Player Career).
 - الهبد: exact = 2; otherwise closest = 1. Both equally close: 1 each. Both exact: 2 each.
-- التمثيل: 10 turns alternating, 5 per team. If the opponents get it right in their 10 seconds, they get the point.
+- بدون كلام (renamed from التمثيل on 2026-12-19): 10 turns alternating, 5 per team. If the opponents get it right in their 10 seconds, they get the point.
 - كلمة السر: no turn limit; the host can end the round with no points.
-- المزاد: bidding continues (each bid must be higher) until a team withdraws. If the auction winner misses its bid, the other team gets the point.
+- المزاد: bidding continues (each bid must be higher) until a team withdraws. If the auction winner misses its bid, the other team gets the point. The bidding happens at the host's screen: one player from each team comes to read the question there, and the TV doesn't show it during bidding. The host then enters only the winning team and its number, shows the question on the TV, starts the 30 seconds, and marks whether the team reached its number (changed 2026-12-19; the app no longer tracks each bid or each answer).
 - بنك: each team turn ends after 12 questions or 2 minutes, whichever comes first; after the 12th question the clock stops and the team can still bank. The first correct answer makes the round balance 1, then each correct answer doubles it (1, 2, 4, 8…). A wrong answer resets it to 0. The turn time is 2 minutes by default (host can change it); unbanked balance is lost when time runs out. Option A: each team plays 3 turns; option B: 2 turns each. Highest total bank wins 3 points; a tie gives 3 points to each (changed 2026-12-19, was 1).
 - من اللاعب؟: after a wrong guess, the next clue is revealed and the team that guessed wrong can't answer for 50 seconds, so the other team has the advantage. Points 5/4/3/2/1 by clue.
 - مسيرة لاعب: the host reads the career club by club and reveals each club's logo on the TV. Knowing the player before the last stage is shown = 2 points; after the whole career is shown = 1 point (changed 2026-12-19, was 1 point always). Each stage can have an uploaded club logo in the question bank.
@@ -132,7 +132,7 @@ The spec says to ask, not guess. Parts that don't depend on an answer get built 
 3. If both teams are equally close (and neither is exact), does each get 1 point, or nobody?
 4. If both teams are exact, does each get 2?
 
-**التمثيل**
+**بدون كلام (التمثيل)**
 5. Do the 10 turns alternate between teams (5 each)?
 
 **كلمة السر**

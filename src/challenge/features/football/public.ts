@@ -9,9 +9,9 @@ import type { FootballState, Playback, SubId } from "./types";
  */
 export type FootballSubPublic =
   | { id: "habd"; round: number; total: number; stage: string; question: string | null; estimates: [number | null, number | null] | null; answer: number | null; result: [number, number] | null }
-  | { id: "acting"; turn: number; total: number; team: TeamIndex; stage: string; number: number | null; name: string | null; timer: Timer; result: TeamIndex | null }
+  | { id: "acting"; turn: number; total: number; team: TeamIndex; stage: string; numbers: { num: number; used: boolean }[]; number: number | null; name: string | null; timer: Timer; result: TeamIndex | null }
   | { id: "password"; round: number; total: number; stage: string; turnTeam: TeamIndex; turns: number; name: string | null; image: string | null; timer: Timer; result: TeamIndex | null }
-  | { id: "auction"; round: number; total: number; stage: string; question: string | null; bids: { team: TeamIndex; amount: number }[]; winner: { team: TeamIndex; bid: number } | null; answers: string[]; timer: Timer; result: TeamIndex | null }
+  | { id: "auction"; round: number; total: number; stage: string; question: string | null; winner: { team: TeamIndex; bid: number } | null; timer: Timer; result: TeamIndex | null }
   | { id: "commentator"; round: number; total: number; stage: string; media: string | null; playback: Playback; answer: string | null; result: TeamIndex | null }
   | { id: "bank"; turn: number; total: number; mode: "A" | "B"; team: TeamIndex; stage: string; balance: number; banks: [number, number]; player: string | null; question: string | null; asked: number; timer: Timer }
   | { id: "who"; round: number; total: number; stage: string; clues: string[]; lockUntil: [number | null, number | null]; answer: string | null; result: { team: TeamIndex; points: number } | null }
@@ -61,7 +61,7 @@ function subPublic(s: FootballState, id: SubId, name: (id: string) => string): F
     }
     case "acting": {
       const a = t.acting;
-      return { id, turn: a.turn, total: a.total, team: actingTeam(a.turn), stage: a.stage, number: a.current?.num ?? null, name: a.revealed ? (a.current?.name ?? null) : null, timer: a.timer, result: a.result };
+      return { id, turn: a.turn, total: a.total, team: actingTeam(a.turn), stage: a.stage, numbers: a.list.map((x) => ({ num: x.num, used: a.used.includes(x.num) })), number: a.current?.num ?? null, name: a.revealed ? (a.current?.name ?? null) : null, timer: a.timer, result: a.result };
     }
     case "password": {
       const p = t.password;
@@ -69,7 +69,7 @@ function subPublic(s: FootballState, id: SubId, name: (id: string) => string): F
     }
     case "auction": {
       const a = t.auction;
-      return { id, round: a.round, total: a.total, stage: a.stage, question: a.questionShown ? (a.question?.text ?? null) : null, bids: a.bids, winner: a.winner, answers: a.answers, timer: a.timer, result: a.result };
+      return { id, round: a.round, total: a.total, stage: a.stage, question: a.questionShown ? (a.question?.text ?? null) : null, winner: a.winner, timer: a.timer, result: a.result };
     }
     case "commentator": {
       const c = t.commentator;

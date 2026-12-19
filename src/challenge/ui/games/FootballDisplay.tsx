@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Landmark, Lock, Pause, Trophy, Volume2 } from "lucide-react";
+import { Check, Gavel, Landmark, Lock, Pause, Trophy, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FootballPublic, FootballSubPublic } from "../../features/football/public";
 import { SUB_NAMES } from "../../features/football/types";
@@ -246,65 +246,105 @@ function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballS
           {cur.result && <Result view={view} award={cur.result} />}
         </>
       );
-    case "acting":
+    case "acting": {
+      const actor = cur.stage === "steal" ? (cur.team === 0 ? 1 : 0) : cur.team;
+      // Choosing: every number is on screen. Once one is chosen, the screen zooms into it.
+      if (cur.stage === "pick" || cur.number === null) {
+        return (
+          <>
+            <TeamBanner view={view} team={cur.team} text="اختاروا رقم" />
+            <div className="grid grid-cols-5 gap-[1.4vw]">
+              {cur.numbers.map(({ num, used }, i) => (
+                <div
+                  key={num}
+                  className="tv-rise flex size-[11vw] items-center justify-center rounded-[0.8vw] text-[5.5vw] font-black"
+                  style={{
+                    animationDelay: `${i * 0.05}s`,
+                    background: used ? "#081433" : "linear-gradient(180deg, #13296b, #0b1a44)",
+                    borderTop: `0.6vh solid ${used ? "#14254f" : ROYAL}`,
+                    color: used ? "rgb(255 255 255 / 0.12)" : "#fff",
+                    boxShadow: used ? "none" : `0 20px 40px -24px ${ROYAL}`,
+                  }}
+                >
+                  {used ? <Check className="size-[4vw]" /> : num}
+                </div>
+              ))}
+            </div>
+            {!cur.numbers.length && <p className="tv-pulse text-[2.2vw] text-blue-200/70">المقدّم يجهّز القائمة…</p>}
+          </>
+        );
+      }
       return (
         <>
-          <TeamBanner view={view} team={cur.stage === "steal" ? (cur.team === 0 ? 1 : 0) : cur.team} text={cur.stage === "steal" ? "فرصة الخصم!" : "يمثّل"} />
-          {cur.number !== null ? (
-            <div className="tv-pop flex size-[22vh] items-center justify-center rounded-full border-4 border-sky-300 bg-sky-400/15 text-[12vh] font-black shadow-[0_0_60px_rgb(96_165_250/0.5)]">{cur.number}</div>
-          ) : (
-            <p className="tv-pulse text-[2.6vw] text-neutral-300">سحب رقم اللاعب…</p>
-          )}
-          <p className="text-[1.3vw] text-neutral-400">بدون كلام، بدون تحريك شفايف، بدون أرقام بالأصابع</p>
-          {(cur.stage === "acting" || cur.stage === "steal") && <Clock timer={cur.timer} now={now} />}
+          <TeamBanner view={view} team={actor} text={cur.stage === "steal" ? "فرصة الخصم!" : "يمثّل"} />
+          <div className="flex items-center gap-[4vw]">
+            <div key={cur.number} className="fb-zoom relative flex items-center justify-center">
+              <div className="fb-zoom-ring absolute size-[24vh] rounded-full" style={{ border: `0.4vh solid ${ROYAL}` }} />
+              <div className="flex size-[18vh] flex-col items-center justify-center rounded-full" style={{ background: "radial-gradient(circle at 50% 35%, #2f6bff, #12308f 70%)", boxShadow: `0 0 70px ${ROYAL}aa, inset 0 0 0 0.5vh rgb(255 255 255 / 0.25)` }}>
+                <span className="text-[1.5vh] font-bold tracking-[0.3em] text-blue-100/80">رقم</span>
+                <span className="text-[10vh] leading-none font-black">{cur.number}</span>
+              </div>
+            </div>
+            {cur.stage !== "over" && (
+              <div className="fb-zoom" style={{ animationDelay: "0.25s" }}>
+                <Clock timer={cur.timer} now={now} big />
+              </div>
+            )}
+          </div>
+          <p className="text-[1.3vw] text-blue-200/70">بدون كلام، بدون تحريك شفايف، بدون أرقام بالأصابع</p>
           {cur.name && <Answer label="اللاعب" text={cur.name} />}
           {cur.stage === "over" && <Result view={view} team={cur.result} />}
         </>
       );
+    }
     case "password":
       return (
         <>
           {cur.stage === "playing" && <TeamBanner view={view} team={cur.turnTeam} text={`كلمة وحدة · المحاولة ${cur.turns}`} />}
           {cur.stage === "ready" && <p className="tv-pulse text-[2.6vw] text-neutral-300">اللاعب جاهز…</p>}
           {cur.stage === "pick" && <p className="tv-pulse text-[2.6vw] text-neutral-300">استعدوا…</p>}
-          {cur.stage === "playing" && <Clock timer={cur.timer} now={now} />}
+          {cur.stage === "playing" && (
+            <div key={`${cur.turnTeam}-${cur.turns}`} className="fb-zoom">
+              <Clock timer={cur.timer} now={now} big />
+            </div>
+          )}
+          {cur.stage === "playing" && <p className="text-[1.3vw] text-blue-200/70">تلميح بكلمة وحدة، والجواب داخل نفس الوقت</p>}
           {cur.image && <img src={`/challenge-media/${cur.image}`} alt="" className="tv-pop max-h-[34vh] rounded-[2vw] border-4 border-sky-300 object-contain shadow-[0_0_60px_rgb(96_165_250/0.4)]" />}
           {cur.name && <Answer label="اللاعب" text={cur.name} />}
           {cur.stage === "over" && <Result view={view} team={cur.result} />}
         </>
       );
-    case "auction":
+    case "auction": {
       return (
         <>
-          <Big text={cur.question} wait="استعدوا للمزاد…" />
-          {cur.bids.length > 0 && !cur.winner && (
-            <div className="flex items-end gap-[1.2vw]">
-              {cur.bids.map((b, i) => (
-                <span key={i} className={`tv-pop rounded-[1vw] px-[1.6vw] py-[1vh] font-black text-black ${i === cur.bids.length - 1 ? "text-[4vw]" : "text-[2vw] opacity-60"}`} style={{ background: view.teams[b.team].color }}>
-                  {b.amount}
-                </span>
-              ))}
+          {!cur.winner ? (
+            <div className="flex flex-col items-center gap-[3vh]">
+              <div className="fb-zoom flex size-[22vh] items-center justify-center rounded-full" style={{ background: "radial-gradient(circle at 50% 35%, #2f6bff, #12308f 70%)", boxShadow: `0 0 80px ${ROYAL}88` }}>
+                <Gavel className="size-[10vh] text-white" strokeWidth={1.6} />
+              </div>
+              <p className="text-[4vw] font-black">{cur.stage === "pick" ? "استعدوا للمزاد…" : "المزاد شغّال"}</p>
+              {cur.stage !== "pick" && <p className="text-[1.6vw] text-blue-200/70">لاعب من كل فريق عند المقدّم… كم إجابة تقدرون تقولون؟</p>}
             </div>
-          )}
-          {cur.winner && (
+          ) : (
             <>
               <TeamBanner view={view} team={cur.winner.team} text={`لازم يجيب ${cur.winner.bid}`} />
-              {cur.stage === "answering" && <Clock timer={cur.timer} now={now} />}
-              <p className="text-[5vw] font-black tabular-nums">
-                {cur.answers.length} <span className="text-neutral-500">/ {cur.winner.bid}</span>
-              </p>
-              <div className="flex max-w-[80vw] flex-wrap justify-center gap-[0.8vw]">
-                {cur.answers.map((a, i) => (
-                  <span key={i} className="tv-pop rounded-full bg-sky-400/20 px-[1.2vw] py-[0.5vh] text-[1.5vw] font-bold text-sky-100">
-                    {a}
-                  </span>
-                ))}
-              </div>
+              {cur.question ? <Big text={cur.question} wait="" small /> : <p className="text-[1.6vw] text-blue-200/60">السؤال بيطلع بعد شوي…</p>}
+              {cur.stage !== "over" && (
+                <div className="flex items-center gap-[4vw]">
+                  <Clock timer={cur.timer} now={now} mid />
+                  <div className="fb-zoom flex flex-col items-center gap-[1vh] rounded-[0.6vw] px-[2.5vw] py-[2vh]" style={{ background: "#0a1840", borderTop: `0.6vh solid ${view.teams[cur.winner.team].color}` }}>
+                    <span className="text-[1.3vw] text-blue-200/70">المطلوب</span>
+                    <span className="text-[11vh] leading-none font-black tabular-nums">{cur.winner.bid}</span>
+                    <span className="text-[1.3vw] text-blue-200/70">إجابات</span>
+                  </div>
+                </div>
+              )}
             </>
           )}
           {cur.stage === "over" && <Result view={view} team={cur.result} />}
         </>
       );
+    }
     case "commentator":
       return (
         <>
@@ -417,10 +457,10 @@ function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballS
 
 // ---------------- pieces ----------------
 
-function Big({ text, wait }: { text: string | null; wait: string }) {
+function Big({ text, wait, small }: { text: string | null; wait: string; small?: boolean }) {
   return text ? (
-    <div key={text} className="tv-rise max-w-[85vw] rounded-[0.6vw] px-[3vw] py-[3vh]" style={{ background: "linear-gradient(180deg, #102560, #0b1a44)", borderTop: `0.5vh solid ${ROYAL}`, boxShadow: "0 30px 60px -30px rgb(0 0 0 / 0.8)" }}>
-      <p className="text-[3.4vw] leading-snug font-black">{text}</p>
+    <div key={text} className={`tv-rise max-w-[85vw] rounded-[0.6vw] ${small ? "px-[2vw] py-[1.4vh]" : "px-[3vw] py-[3vh]"}`} style={{ background: "linear-gradient(180deg, #102560, #0b1a44)", borderTop: `0.5vh solid ${ROYAL}`, boxShadow: "0 30px 60px -30px rgb(0 0 0 / 0.8)" }}>
+      <p className={`${small ? "text-[2.2vw]" : "text-[3.4vw]"} leading-snug font-black`}>{text}</p>
     </div>
   ) : (
     <p className="tv-pulse text-[2.6vw] font-bold text-blue-200/70">{wait}</p>
@@ -477,7 +517,7 @@ function Result({ view, team, award, points = 1 }: { view: PublicView; team?: Te
   );
 }
 
-function Clock({ timer, now }: { timer: Timer; now: number }) {
+function Clock({ timer, now, big, mid }: { timer: Timer; now: number; big?: boolean; mid?: boolean }) {
   const sec = secondsLeft(timer, now);
   const total = timer.durationMs / 1000;
   const r = 46;
@@ -485,12 +525,12 @@ function Clock({ timer, now }: { timer: Timer; now: number }) {
   const frac = total > 0 ? Math.max(0, Math.min(1, sec / total)) : 0;
   const danger = sec <= 5;
   return (
-    <div className="relative size-[15vh]">
+    <div className={`relative ${big ? "size-[40vh]" : mid ? "size-[26vh]" : "size-[15vh]"}`}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90">
         <circle cx="50" cy="50" r={r} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="7" />
         <circle cx="50" cy="50" r={r} fill="none" stroke={danger ? "#f43f5e" : ROYAL} strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />
       </svg>
-      <span className={`absolute inset-0 flex items-center justify-center text-[5vh] font-black tabular-nums ${danger ? "text-rose-400" : ""}`}>{fmtTime(sec)}</span>
+      <span className={`absolute inset-0 flex items-center justify-center ${big ? "text-[13vh]" : mid ? "text-[8.5vh]" : "text-[5vh]"} font-black tabular-nums ${danger ? "text-rose-400" : ""}`}>{fmtTime(sec)}</span>
     </div>
   );
 }

@@ -11,7 +11,7 @@ export const SUB_IDS: SubId[] = ["habd", "acting", "password", "auction", "comme
 
 export const SUB_NAMES: Record<SubId, string> = {
   habd: "الهبد",
-  acting: "التمثيل",
+  acting: "بدون كلام",
   password: "كلمة السر",
   auction: "المزاد",
   commentator: "صوت معلق",
@@ -46,7 +46,7 @@ export type HabdAction =
   | { type: "reveal-answer" }
   | { type: "next-round" };
 
-// ---------- التمثيل ----------
+// ---------- بدون كلام (was التمثيل) ----------
 export type ActingState = {
   turn: number;
   total: number;
@@ -64,6 +64,8 @@ export type ActingState = {
 export type ActingAction =
   | { type: "set-list"; names: string[] }
   | { type: "draw" }
+  /** The team chose this number out loud; the host taps it. */
+  | { type: "pick"; num: number }
   | { type: "start" }
   | { type: "correct" }
   | { type: "fail" }
@@ -90,6 +92,8 @@ export type PasswordAction =
   | { type: "load"; secret: { id: string | null; name: string; image: string | null } }
   | { type: "start"; team: TeamIndex }
   | { type: "next-turn" }
+  /** Sent by the server when a turn's 30 seconds run out; `turns` guards against a late or repeated call. */
+  | { type: "time-up"; turns: number }
   | { type: "correct" }
   | { type: "end" }
   | { type: "show"; shown: boolean }
@@ -101,24 +105,21 @@ export type AuctionState = {
   round: number;
   total: number;
   done: boolean;
+  /** bidding: the teams bid at the host's screen; the TV doesn't show the question yet. */
   stage: "pick" | "bidding" | "won" | "answering" | "over";
   question: { id: string | null; text: string; notes: string } | null;
   questionShown: boolean;
-  bids: { team: TeamIndex; amount: number }[];
   winner: { team: TeamIndex; bid: number } | null;
-  answers: string[];
   timer: Timer;
   result: TeamIndex | null;
 };
 export type AuctionAction =
   | { type: "load"; question: { id: string | null; text: string; notes: string } }
   | { type: "show-question" }
-  | { type: "bid"; team: TeamIndex; amount: number }
-  | { type: "withdraw"; team: TeamIndex }
+  /** The host enters the team that won the bidding and its number. */
+  | { type: "set-winner"; team: TeamIndex; bid: number }
   | { type: "start-answering" }
-  | { type: "add-answer"; text: string }
-  | { type: "remove-answer"; index: number }
-  | { type: "judge" }
+  | { type: "judge"; made: boolean }
   | { type: "timer"; op: "start" | "pause" | "reset" }
   | { type: "next-round" };
 
