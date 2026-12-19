@@ -57,6 +57,34 @@ export async function uploadMedia(file: File): Promise<{ ok: true; id: string } 
   }
 }
 
+export type LogoHit = { name: string; country: string; badge: string };
+
+/** Search club logos (TheSportsDB, through our server). */
+export async function searchLogos(q: string): Promise<{ ok: true; hits: LogoHit[] } | { ok: false; error: string }> {
+  const creds = loadHost();
+  if (!creds) return { ok: false, error: "الجلسة غير موجودة." };
+  try {
+    const res = await fetch(`/challenge-media/logos?q=${encodeURIComponent(q)}`, { headers: { "x-challenge-code": creds.code, "x-challenge-token": creds.token } });
+    const body = (await res.json()) as { hits?: LogoHit[]; error?: string };
+    return res.ok && body.hits ? { ok: true, hits: body.hits } : { ok: false, error: body.error ?? "تعذر البحث." };
+  } catch {
+    return { ok: false, error: "تعذر البحث." };
+  }
+}
+
+/** Save a chosen badge as our own media; returns its media id. */
+export async function saveLogo(url: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const creds = loadHost();
+  if (!creds) return { ok: false, error: "الجلسة غير موجودة." };
+  try {
+    const res = await fetch("/challenge-media/logo", { method: "POST", headers: { "content-type": "application/json", "x-challenge-code": creds.code, "x-challenge-token": creds.token }, body: JSON.stringify({ url }) });
+    const body = (await res.json()) as { id?: string; error?: string };
+    return res.ok && body.id ? { ok: true, id: body.id } : { ok: false, error: body.error ?? "تعذر حفظ الشعار." };
+  } catch {
+    return { ok: false, error: "تعذر حفظ الشعار." };
+  }
+}
+
 const buzzKey = (code: string) => `challenge-buzz-${code}`;
 export const loadBuzzPlayer = (code: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(buzzKey(code)));
 export const saveBuzzPlayer = (code: string, id: string) => localStorage.setItem(buzzKey(code), id);

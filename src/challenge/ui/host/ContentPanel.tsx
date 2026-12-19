@@ -1,19 +1,56 @@
 "use client";
 
-import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  ImagePlus,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import type { SubId } from "../../features/football/types";
 import { SUB_NAMES } from "../../features/football/types";
-import type { GameId, HostView, Question, QuestionDraft } from "../../shared/types";
+import type {
+  GameId,
+  HostView,
+  Question,
+  QuestionDraft,
+} from "../../shared/types";
 import { GAME_NAMES } from "../../shared/types";
-import { call, uploadMedia } from "../client";
+import {
+  call,
+  saveLogo,
+  searchLogos,
+  uploadMedia,
+  type LogoHit,
+} from "../client";
 import { Btn, Card, ConfirmBtn, field, useErrors } from "../kit";
 
 const GAMES = Object.keys(GAME_NAMES) as GameId[];
-const empty = (game: GameId, sub: string | null = null): QuestionDraft => ({ game, sub, text: "", answer: "", hint: "", notes: "", items: sub === "career" ? ["", ""] : [], media: null, itemMedia: [] });
+const empty = (game: GameId, sub: string | null = null): QuestionDraft => ({
+  game,
+  sub,
+  text: "",
+  answer: "",
+  hint: "",
+  notes: "",
+  items: sub === "career" ? ["", ""] : [],
+  media: null,
+  itemMedia: [],
+});
 
 /** Football subcategories that take items from the bank (Acting keeps its own numbered list in the game). */
-const FB_SUBS: SubId[] = ["habd", "password", "auction", "commentator", "bank", "who", "career"];
+const FB_SUBS: SubId[] = [
+  "habd",
+  "password",
+  "auction",
+  "commentator",
+  "bank",
+  "who",
+  "career",
+];
 /** Where the item is a player to guess, the player's name is the item. */
 const NAMED: SubId[] = ["password", "commentator", "who", "career"];
 
@@ -27,7 +64,9 @@ export function ContentPanel({ view }: { view: HostView }) {
   const football = game === "football";
   const sub = football ? fbSub : null;
   const named = football && NAMED.includes(fbSub);
-  const list = view.content.filter((q) => q.game === game && (!football || q.sub === fbSub));
+  const list = view.content.filter(
+    (q) => q.game === game && (!football || q.sub === fbSub),
+  );
   const items = draft.items ?? [];
 
   async function save() {
@@ -46,31 +85,70 @@ export function ContentPanel({ view }: { view: HostView }) {
     setDraft((d) => ({ ...d, media: res.id }));
   }
 
-  const edit = (q: Question) => setDraft({ id: q.id, game: q.game, sub: q.sub, text: q.text, answer: q.answer, hint: q.hint, notes: q.notes, items: q.items ?? [], media: q.media ?? null, itemMedia: q.itemMedia ?? [] });
+  const edit = (q: Question) =>
+    setDraft({
+      id: q.id,
+      game: q.game,
+      sub: q.sub,
+      text: q.text,
+      answer: q.answer,
+      hint: q.hint,
+      notes: q.notes,
+      items: q.items ?? [],
+      media: q.media ?? null,
+      itemMedia: q.itemMedia ?? [],
+    });
   const pics = draft.itemMedia ?? [];
   const [stageBusy, setStageBusy] = useState<number | null>(null);
+  const [finding, setFinding] = useState<number | null>(null);
   async function uploadLogo(i: number, file: File | undefined) {
     if (!file) return;
     setStageBusy(i);
     const res = await uploadMedia(file);
     setStageBusy(null);
     if (!res.ok) return report(res);
+    setLogo(i, res.id);
+  }
+  async function pickLogo(i: number, hit: LogoHit) {
+    setStageBusy(i);
+    const res = await saveLogo(hit.badge);
+    setStageBusy(null);
+    if (!res.ok) return report(res);
+    setLogo(i, res.id);
+    setFinding(null);
+  }
+  function setLogo(i: number, id: string) {
     setDraft((d) => {
       const next = [...(d.itemMedia ?? [])];
       while (next.length <= i) next.push(null);
-      next[i] = res.id;
+      next[i] = id;
       return { ...d, itemMedia: next };
     });
   }
-  const setStage = (i: number, v: string) => setDraft((d) => ({ ...d, items: (d.items ?? []).map((x, j) => (j === i ? v : x)) }));
-  const dropStage = (i: number) => setDraft((d) => ({ ...d, items: (d.items ?? []).filter((_, j) => j !== i), itemMedia: (d.itemMedia ?? []).filter((_, j) => j !== i) }));
+  const setStage = (i: number, v: string) =>
+    setDraft((d) => ({
+      ...d,
+      items: (d.items ?? []).map((x, j) => (j === i ? v : x)),
+    }));
+  const dropStage = (i: number) =>
+    setDraft((d) => ({
+      ...d,
+      items: (d.items ?? []).filter((_, j) => j !== i),
+      itemMedia: (d.itemMedia ?? []).filter((_, j) => j !== i),
+    }));
   const canSave =
     !uploading &&
     stageBusy === null &&
     (named ? !!draft.answer.trim() : !!draft.text.trim()) &&
-    (!football || fbSub !== "habd" || (draft.answer.trim() !== "" && Number.isFinite(Number(draft.answer)))) &&
-    (!football || fbSub !== "who" || (items.length === 5 && items.every((x) => x.trim()))) &&
-    (!football || fbSub !== "career" || items.filter((x) => x.trim()).length >= 2) &&
+    (!football ||
+      fbSub !== "habd" ||
+      (draft.answer.trim() !== "" && Number.isFinite(Number(draft.answer)))) &&
+    (!football ||
+      fbSub !== "who" ||
+      (items.length === 5 && items.every((x) => x.trim()))) &&
+    (!football ||
+      fbSub !== "career" ||
+      items.filter((x) => x.trim()).length >= 2) &&
     (!football || fbSub !== "commentator" || !!draft.media);
 
   return (
@@ -115,19 +193,49 @@ export function ContentPanel({ view }: { view: HostView }) {
           )}
           {!named && (
             <Labeled label="السؤال">
-              <textarea className={`${field} min-h-24`} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
+              <textarea
+                className={`${field} min-h-24`}
+                value={draft.text}
+                onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+              />
             </Labeled>
           )}
           {!(football && fbSub === "auction") && (
-            <Labeled label={named ? "اسم اللاعب" : football && fbSub === "habd" ? "الجواب الصحيح (رقم)" : "الإجابة الصحيحة"}>
-              <input className={field} inputMode={football && fbSub === "habd" ? "decimal" : undefined} value={draft.answer} onChange={(e) => setDraft({ ...draft, answer: e.target.value })} />
+            <Labeled
+              label={
+                named
+                  ? "اسم اللاعب"
+                  : football && fbSub === "habd"
+                    ? "الجواب الصحيح (رقم)"
+                    : "الإجابة الصحيحة"
+              }
+            >
+              <input
+                className={field}
+                inputMode={football && fbSub === "habd" ? "decimal" : undefined}
+                value={draft.answer}
+                onChange={(e) => setDraft({ ...draft, answer: e.target.value })}
+              />
             </Labeled>
           )}
           {football && fbSub === "who" && (
             <Labeled label="5 تلميحات (الأول الأصعب)">
               <div className="flex flex-col gap-2">
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <input key={i} className={field} placeholder={`التلميح ${i + 1} = ${5 - i} نقاط`} value={items[i] ?? ""} onChange={(e) => setDraft({ ...draft, items: [0, 1, 2, 3, 4].map((j) => (j === i ? e.target.value : (items[j] ?? ""))) })} />
+                  <input
+                    key={i}
+                    className={field}
+                    placeholder={`التلميح ${i + 1} = ${5 - i} نقاط`}
+                    value={items[i] ?? ""}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        items: [0, 1, 2, 3, 4].map((j) =>
+                          j === i ? e.target.value : (items[j] ?? ""),
+                        ),
+                      })
+                    }
+                  />
                 ))}
               </div>
             </Labeled>
@@ -136,27 +244,79 @@ export function ContentPanel({ view }: { view: HostView }) {
             <Labeled label="المحطات بالترتيب، وشعار كل نادي (اختياري)">
               <div className="flex flex-col gap-2">
                 {items.map((st, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className="w-5 text-center text-xs font-bold text-neutral-500">{i + 1}</span>
-                    <label className="relative flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-white/20 bg-black/20 hover:border-[var(--acc-2,#fbbf24)]" title="شعار النادي">
-                      {pics[i] ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={`/challenge-media/${pics[i]}`} alt="" className="size-full object-contain p-0.5" />
-                      ) : (
-                        <ImagePlus className={`size-4 text-neutral-400 ${stageBusy === i ? "animate-pulse" : ""}`} />
-                      )}
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => (void uploadLogo(i, e.target.files?.[0]), (e.target.value = ""))} />
-                    </label>
-                    <input className={field} placeholder={i === 0 ? "مثلاً: سبورتنغ لشبونة (2002)" : "النادي"} value={st} onChange={(e) => setStage(i, e.target.value)} />
-                    {items.length > 2 && (
-                      <button type="button" className="text-neutral-500 hover:text-rose-400" onClick={() => dropStage(i)} title="احذف المحطة">
-                        <X className="size-4" />
+                  <div key={i} className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 text-center text-xs font-bold text-neutral-500">
+                        {i + 1}
+                      </span>
+                      <label
+                        className="relative flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-white/20 bg-black/20 hover:border-[var(--acc-2,#fbbf24)]"
+                        title="شعار النادي"
+                      >
+                        {pics[i] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={`/challenge-media/${pics[i]}`}
+                            alt=""
+                            className="size-full object-contain p-0.5"
+                          />
+                        ) : (
+                          <ImagePlus
+                            className={`size-4 text-neutral-400 ${stageBusy === i ? "animate-pulse" : ""}`}
+                          />
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => (
+                            void uploadLogo(i, e.target.files?.[0]),
+                            (e.target.value = "")
+                          )}
+                        />
+                      </label>
+                      <input
+                        className={field}
+                        placeholder={
+                          i === 0 ? "مثلاً: سبورتنغ لشبونة (2002)" : "النادي"
+                        }
+                        value={st}
+                        onChange={(e) => setStage(i, e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className={`flex shrink-0 items-center gap-1 rounded-lg border px-2 py-2 text-xs font-bold ${finding === i ? "border-[#2f6bff] bg-[#2f6bff]/20 text-white" : "border-white/10 text-blue-200 hover:bg-white/5"}`}
+                        onClick={() => setFinding(finding === i ? null : i)}
+                        title="دوّر الشعار"
+                      >
+                        <Search className="size-3.5" /> الشعار
                       </button>
+                      {items.length > 2 && (
+                        <button
+                          type="button"
+                          className="text-neutral-500 hover:text-rose-400"
+                          onClick={() => dropStage(i)}
+                          title="احذف المحطة"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      )}
+                    </div>
+                    {finding === i && (
+                      <LogoFinder
+                        initial={st}
+                        busy={stageBusy === i}
+                        onPick={(h) => void pickLogo(i, h)}
+                      />
                     )}
                   </div>
                 ))}
                 {items.length < 15 && (
-                  <Btn onClick={() => setDraft({ ...draft, items: [...items, ""] })}>
+                  <Btn
+                    onClick={() =>
+                      setDraft({ ...draft, items: [...items, ""] })
+                    }
+                  >
                     <Plus className="size-4" /> أضف محطة
                   </Btn>
                 )}
@@ -164,48 +324,114 @@ export function ContentPanel({ view }: { view: HostView }) {
             </Labeled>
           )}
           {football && (fbSub === "password" || fbSub === "commentator") && (
-            <Labeled label={fbSub === "password" ? "صورة اللاعب" : "مقطع صوت المعلق"}>
-              <input type="file" accept={fbSub === "password" ? "image/*" : "audio/*"} className="text-sm text-neutral-300" onChange={(e) => void upload(e.target.files?.[0])} />
-              <span className="text-xs text-neutral-500">{uploading ? "جارٍ الرفع…" : draft.media ? "تم الرفع ✓" : fbSub === "commentator" ? "مطلوب" : "اختياري"}</span>
+            <Labeled
+              label={fbSub === "password" ? "صورة اللاعب" : "مقطع صوت المعلق"}
+            >
+              <input
+                type="file"
+                accept={fbSub === "password" ? "image/*" : "audio/*"}
+                className="text-sm text-neutral-300"
+                onChange={(e) => void upload(e.target.files?.[0])}
+              />
+              <span className="text-xs text-neutral-500">
+                {uploading
+                  ? "جارٍ الرفع…"
+                  : draft.media
+                    ? "تم الرفع ✓"
+                    : fbSub === "commentator"
+                      ? "مطلوب"
+                      : "اختياري"}
+              </span>
             </Labeled>
           )}
           {!football && (
             <Labeled label="تلميح (اختياري)">
-              <input className={field} value={draft.hint} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} />
+              <input
+                className={field}
+                value={draft.hint}
+                onChange={(e) => setDraft({ ...draft, hint: e.target.value })}
+              />
             </Labeled>
           )}
           <Labeled label="ملاحظة للمقدّم فقط (اختياري)">
-            <input className={field} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+            <input
+              className={field}
+              value={draft.notes}
+              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+            />
           </Labeled>
           <div className="flex gap-2">
-            <Btn tone="primary" className="flex-1" onClick={save} disabled={!canSave}>
+            <Btn
+              tone="primary"
+              className="flex-1"
+              onClick={save}
+              disabled={!canSave}
+            >
               {draft.id ? "احفظ التعديل" : "أضف"}
             </Btn>
-            {draft.id && <Btn onClick={() => setDraft(empty(game, sub))}>إلغاء</Btn>}
+            {draft.id && (
+              <Btn onClick={() => setDraft(empty(game, sub))}>إلغاء</Btn>
+            )}
           </div>
         </div>
       </Card>
 
-      <Card title={football ? `${GAME_NAMES[game]} · ${SUB_NAMES[fbSub]}` : `أسئلة ${GAME_NAMES[game]}`} aside={<span className="text-sm text-neutral-400">{list.length} سؤال</span>}>
+      <Card
+        title={
+          football
+            ? `${GAME_NAMES[game]} · ${SUB_NAMES[fbSub]}`
+            : `أسئلة ${GAME_NAMES[game]}`
+        }
+        aside={
+          <span className="text-sm text-neutral-400">{list.length} سؤال</span>
+        }
+      >
         <ul className="flex flex-col gap-2">
           {list.map((q) => (
-            <li key={q.id} className="flex items-start gap-3 rounded-xl border border-white/5 bg-black/20 p-3">
+            <li
+              key={q.id}
+              className="flex items-start gap-3 rounded-xl border border-white/5 bg-black/20 p-3"
+            >
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-white">{q.text}</p>
-                {q.answer && q.answer !== q.text && <p className="mt-1 text-sm text-emerald-300">{q.answer}</p>}
-                {!!q.items?.length && <p className="mt-1 text-xs text-neutral-400">{q.items.join(" ← ")}</p>}
-                {q.media && <p className="mt-1 text-xs text-neutral-400">{q.sub === "commentator" ? "🔊 مقطع صوت" : "🖼 صورة"}</p>}
-                {q.notes && <p className="mt-1 text-xs text-neutral-500">ملاحظة: {q.notes}</p>}
+                {q.answer && q.answer !== q.text && (
+                  <p className="mt-1 text-sm text-emerald-300">{q.answer}</p>
+                )}
+                {!!q.items?.length && (
+                  <p className="mt-1 text-xs text-neutral-400">
+                    {q.items.join(" ← ")}
+                  </p>
+                )}
+                {q.media && (
+                  <p className="mt-1 text-xs text-neutral-400">
+                    {q.sub === "commentator" ? "🔊 مقطع صوت" : "🖼 صورة"}
+                  </p>
+                )}
+                {q.notes && (
+                  <p className="mt-1 text-xs text-neutral-500">
+                    ملاحظة: {q.notes}
+                  </p>
+                )}
               </div>
               <Btn title="تعديل" onClick={() => edit(q)}>
                 <Pencil className="size-4" />
               </Btn>
-              <ConfirmBtn ask="حذف هذا السؤال؟" title="حذف" onConfirm={async () => report(await call("content:delete", q.id))}>
+              <ConfirmBtn
+                ask="حذف هذا السؤال؟"
+                title="حذف"
+                onConfirm={async () =>
+                  report(await call("content:delete", q.id))
+                }
+              >
                 <Trash2 className="size-4" />
               </ConfirmBtn>
             </li>
           ))}
-          {list.length === 0 && <li className="py-6 text-center text-neutral-500">لا توجد أسئلة لهذه اللعبة بعد.</li>}
+          {list.length === 0 && (
+            <li className="py-6 text-center text-neutral-500">
+              لا توجد أسئلة لهذه اللعبة بعد.
+            </li>
+          )}
         </ul>
       </Card>
       {toast}
@@ -213,7 +439,94 @@ export function ContentPanel({ view }: { view: HostView }) {
   );
 }
 
-function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
+/** Search TheSportsDB for a club badge and pick one. */
+function LogoFinder({
+  initial,
+  busy,
+  onPick,
+}: {
+  initial: string;
+  busy: boolean;
+  onPick: (h: LogoHit) => void;
+}) {
+  const [q, setQ] = useState(initial);
+  const [hits, setHits] = useState<LogoHit[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  async function find(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!q.trim()) return;
+    setLoading(true);
+    setError(null);
+    const res = await searchLogos(q);
+    setLoading(false);
+    if (!res.ok) return setError(res.error);
+    setHits(res.hits);
+  }
+  return (
+    <div className="ms-7 rounded-xl border border-[#2f6bff]/30 bg-[#0a1840] p-3">
+      <form className="flex gap-2" onSubmit={find}>
+        <input
+          className={field}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="اسم النادي (عربي أو إنجليزي)"
+          autoFocus
+        />
+        <Btn type="submit" tone="primary" disabled={loading || !q.trim()}>
+          {loading ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Search className="size-4" />
+          )}{" "}
+          دوّر
+        </Btn>
+      </form>
+      {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
+      {hits && !hits.length && (
+        <p className="mt-2 text-sm text-amber-300">
+          ما لقيت شي. جرّب الاسم بالإنجليزي، أو ارفع الشعار بنفسك من المربع.
+        </p>
+      )}
+      {hits && hits.length > 0 && (
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          {hits.map((h) => (
+            <button
+              key={h.badge}
+              type="button"
+              disabled={busy}
+              onClick={() => onPick(h)}
+              className="flex flex-col items-center gap-1 rounded-lg border border-white/10 bg-white/5 p-2 text-center hover:border-[#2f6bff] hover:bg-[#2f6bff]/15 disabled:opacity-50"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`${h.badge}/small`}
+                alt=""
+                className="size-14 object-contain"
+                referrerPolicy="no-referrer"
+              />
+              <span className="text-xs leading-tight font-bold text-white">
+                {h.name}
+              </span>
+              <span className="text-[10px] text-neutral-400">{h.country}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="mt-2 text-[10px] text-neutral-500">
+        الشعارات من TheSportsDB (مجاني). الشعار اللي تختاره ينحفظ عندنا.
+      </p>
+    </div>
+  );
+}
+
+function Labeled({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <label className="flex flex-col gap-1">
       <span className="text-xs text-neutral-400">{label}</span>

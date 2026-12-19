@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Persistence } from "./persistence";
 import type { Store } from "./store";
+import { fetchLogo, searchLogos } from "./logos";
 
 /**
  * Uploaded images (كلمة السر) and audio clips (صوت معلق).
@@ -29,10 +30,48 @@ export function mediaHandler(store: Store, persistence: Persistence) {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
+    const isHost = () => {
+      const s = store.get(String(req.headers["x-challenge-code"] ?? ""));
+      return !!s && req.headers["x-challenge-token"] === s.hostToken;
+    };
     try {
+      // Club logo search (host only): GET /challenge-media/logos?q=Arsenal
+      if (req.method === "GET" && url.startsWith(`${MEDIA_PATH}/logos?`)) {
+        if (!isHost()) return send(403, { error: "الجلسة غير موجودة." }), true;
+        const q = new URL(url, "http://x").searchParams.get("q") ?? "";
+        try {
+          return send(200, { hits: await searchLogos(q) }), true;
+        } catch {
+          return send(502, { error: "تعذر البحث عن الشعار. جرّب بعد شوي." }), true;
+        }
+      }
+      // Copy the chosen badge into our own store: POST /challenge-media/logo {"url": "..."}
+      if (req.method === "POST" && url === `${MEDIA_PATH}/logo`) {
+        if (!isHost()) return send(403, { error: "الجلسة غير موجودة." }), true;
+        let raw = "";
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 2000) return send(413, { error: "طلب كبير." }), true;
+        }
+        let target = "";
+        try {
+          target = String((JSON.parse(raw) as { url?: unknown }).url ?? "");
+        } catch {
+          return send(400, { error: "طلب غير صالح." }), true;
+        }
+        let logo: { mime: string; data: Buffer };
+        try {
+          logo = await fetchLogo(target);
+        } catch {
+          return send(502, { error: "تعذر جلب الشعار." }), true;
+        }
+        const id = randomBytes(12).toString("hex");
+        await persistence.writeMedia(id, logo.mime, logo.data);
+        remember(id, logo);
+        return send(200, { id }), true;
+      }
       if (req.method === "POST" && url === MEDIA_PATH) {
-        const s = store.get(String(req.headers["x-challenge-code"] ?? ""));
-        if (!s || req.headers["x-challenge-token"] !== s.hostToken) return send(403, { error: "الجلسة غير موجودة." }), true;
+        if (!isHost()) return send(403, { error: "الجلسة غير موجودة." }), true;
         const mime = String(req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
         if (!ALLOWED.test(mime)) return send(415, { error: "نوع الملف غير مدعوم. صورة (PNG/JPG) أو صوت (MP3/M4A/WAV)." }), true;
         const chunks: Buffer[] = [];
