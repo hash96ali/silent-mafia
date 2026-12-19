@@ -1,63 +1,73 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { initSinJeem } from "../features/sin-jeem/logic";
 import type { ChallengeSession, GameId, Question, QuestionDraft } from "../shared/types";
+import type { Persistence } from "./persistence";
 import { newId } from "./session";
 
 /**
- * Challenge sessions and the question bank live in memory and are written
- * to JSON files in the data folder after every change, so a refresh or a
- * server restart keeps the game.
+ * Challenge sessions and the question bank live in memory. Every change is
+ * also saved (to files or a database), so a refresh, a restart or Render's
+ * free plan going to sleep keeps the game.
  */
 
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const GAMES: GameId[] = ["football", "letters", "sinJeem", "top10", "possession"];
+const SAVE_DELAY_MS = 200;
 
-export type Store = ReturnType<typeof createStore>;
+export type Store = Awaited<ReturnType<typeof openStore>>;
 
-export function createStore(dir: string | null) {
+export async function openStore(persistence: Persistence, log: (msg: string) => void = console.error) {
   const sessions = new Map<string, ChallengeSession>();
-  let content: Question[] = [];
-
-  const file = (name: string) => (dir ? path.join(dir, name) : null);
-
-  function readJson<T>(name: string): T | null {
-    const f = file(name);
-    if (!f) return null;
-    try {
-      return JSON.parse(readFileSync(f, "utf8")) as T;
-    } catch {
-      return null;
-    }
-  }
-
-  function writeJson(name: string, data: unknown): void {
-    const f = file(name);
-    if (!f || !dir) return;
-    mkdirSync(dir, { recursive: true });
-    const tmp = `${f}.tmp`;
-    writeFileSync(tmp, JSON.stringify(data));
-    renameSync(tmp, f); // atomic: a crash never leaves half a file
-  }
+  const saved = await persistence.load();
 
   // Load what was saved, dropping sessions untouched for two weeks.
   const now = Date.now();
-  for (const s of readJson<ChallengeSession[]>("challenge-sessions.json") ?? []) {
-    if (now - s.updatedAt > SESSION_TTL_MS) continue;
+  const expired: string[] = [];
+  for (const s of saved.sessions) {
+    if (now - s.updatedAt > SESSION_TTL_MS) {
+      expired.push(s.code);
+      continue;
+    }
     // Sessions saved before a game existed get a fresh copy of it.
     s.games = { sinJeem: s.games?.sinJeem ?? initSinJeem() };
     s.undo = { sinJeem: s.undo?.sinJeem ?? [] };
     sessions.set(s.code, s);
   }
-  content = readJson<Question[]>("challenge-content.json") ?? [];
+  let content: Question[] = saved.content;
+  if (expired.length) await persistence.deleteSessions(expired);
 
-  let pending: NodeJS.Timeout | null = null;
-  function persistSessions(): void {
-    if (pending) return;
-    pending = setTimeout(() => {
-      pending = null;
-      writeJson("challenge-sessions.json", [...sessions.values()]);
-    }, 200);
+  // Writes run one after another, so an older save never lands after a newer one.
+  const dirty = new Set<string>();
+  let contentDirty = false;
+  let timer: NodeJS.Timeout | null = null;
+  let chain: Promise<void> = Promise.resolve();
+
+  function writeNow(): Promise<void> {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const codes = [...dirty];
+    const withContent = contentDirty;
+    dirty.clear();
+    contentDirty = false;
+    if (!codes.length && !withContent) return chain;
+    chain = chain.then(async () => {
+      try {
+        if (codes.length) {
+          const changed = codes.map((c) => sessions.get(c)).filter((s): s is ChallengeSession => !!s);
+          await persistence.writeSessions(changed, [...sessions.values()]);
+        }
+        if (withContent) await persistence.writeContent(content);
+      } catch (err) {
+        // Keep it in memory and try again with the next change.
+        codes.forEach((c) => dirty.add(c));
+        if (withContent) contentDirty = true;
+        log(`challenge: saving failed: ${(err as Error).message}`);
+      }
+    });
+    return chain;
+  }
+
+  function schedule(): void {
+    timer ??= setTimeout(() => void writeNow(), SAVE_DELAY_MS);
   }
 
   return {
@@ -65,14 +75,11 @@ export function createStore(dir: string | null) {
     has: (code: string) => sessions.has(code.toUpperCase()),
     put(s: ChallengeSession): void {
       sessions.set(s.code, s);
-      persistSessions();
+      dirty.add(s.code);
+      schedule();
     },
-    /** Writes now (used on shutdown and in tests). */
-    flush(): void {
-      if (pending) clearTimeout(pending);
-      pending = null;
-      writeJson("challenge-sessions.json", [...sessions.values()]);
-    },
+    /** Saves everything pending now (shutdown, tests). */
+    flush: () => writeNow(),
     content: () => content,
     saveQuestion(d: QuestionDraft): { ok: true; id: string } | { ok: false; error: string } {
       if (!GAMES.includes(d.game)) return { ok: false, error: "لعبة غير معروفة." };
@@ -86,23 +93,24 @@ export function createStore(dir: string | null) {
         hint: String(d.hint ?? "").trim().slice(0, 500),
         notes: String(d.notes ?? "").trim().slice(0, 1000),
       };
-      if (d.id) {
-        const i = content.findIndex((q) => q.id === d.id);
-        if (i < 0) return { ok: false, error: "السؤال غير موجود." };
-        content = content.map((q) => (q.id === d.id ? { ...q, ...clean } : q));
-        writeJson("challenge-content.json", content);
-        return { ok: true, id: d.id };
+      let id = d.id;
+      if (id) {
+        if (!content.some((q) => q.id === id)) return { ok: false, error: "السؤال غير موجود." };
+        content = content.map((q) => (q.id === id ? { ...q, ...clean } : q));
+      } else {
+        id = newId();
+        content = [...content, { id, createdAt: Date.now(), ...clean }];
       }
-      const q: Question = { id: newId(), createdAt: Date.now(), ...clean };
-      content = [...content, q];
-      writeJson("challenge-content.json", content);
-      return { ok: true, id: q.id };
+      contentDirty = true;
+      schedule();
+      return { ok: true, id };
     },
     deleteQuestion(id: string): boolean {
       const before = content.length;
       content = content.filter((q) => q.id !== id);
       if (content.length === before) return false;
-      writeJson("challenge-content.json", content);
+      contentDirty = true;
+      schedule();
       return true;
     },
   };

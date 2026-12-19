@@ -8,7 +8,8 @@ import { io as connect, type Socket } from "socket.io-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { registerChallengeHandlers } from "@/challenge/server/handlers";
 import { createSession, publicView, reduceSession } from "@/challenge/server/session";
-import { createStore } from "@/challenge/server/store";
+import { filePersistence, noPersistence } from "@/challenge/server/persistence";
+import { openStore } from "@/challenge/server/store";
 import type { BuzzView, ChallengeSession, HostView, PublicView, SessionAction } from "@/challenge/shared/types";
 
 function apply(s: ChallengeSession, ...actions: SessionAction[]): ChallengeSession {
@@ -77,7 +78,7 @@ describe("host, display and buzzers over sockets", () => {
     dir = mkdtempSync(path.join(tmpdir(), "challenge-"));
     const http = createServer();
     io = new Server(http);
-    registerChallengeHandlers(io, createStore(dir));
+    registerChallengeHandlers(io, await openStore(filePersistence(dir)));
     await new Promise<void>((r) => http.listen(0, r));
     url = `http://localhost:${(http.address() as AddressInfo).port}/challenge`;
   });
@@ -163,7 +164,7 @@ describe("host, display and buzzers over sockets", () => {
   it("asks for the host password when one is set", async () => {
     const http = createServer();
     const io2 = new Server(http);
-    registerChallengeHandlers(io2, createStore(null), { hostPassword: "سر123" });
+    registerChallengeHandlers(io2, await openStore(noPersistence), { hostPassword: "سر123" });
     await new Promise<void>((r) => http.listen(0, r));
     const s = connect(`http://localhost:${(http.address() as AddressInfo).port}/challenge`, { transports: ["websocket"], forceNew: true });
     sockets.push(s);
@@ -175,10 +176,10 @@ describe("host, display and buzzers over sockets", () => {
   });
 
   it("keeps sessions after a server restart", async () => {
-    const store = createStore(dir);
+    const store = await openStore(filePersistence(dir));
     const s = createSession("WXYZ", Date.now());
     store.put(s);
-    store.flush();
-    expect(createStore(dir).get("WXYZ")?.hostToken).toBe(s.hostToken);
+    await store.flush();
+    expect((await openStore(filePersistence(dir))).get("WXYZ")?.hostToken).toBe(s.hostToken);
   });
 });

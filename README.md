@@ -23,7 +23,12 @@ Host toggles each role in the lobby. Mafia, Citizen and (optionally) Doctor / De
 
 ## Deploy
 
-`render.yaml` deploys to [Render](https://render.com) as a single always-on Node web service on the paid `0.5c-512mb` plan, with a 1 GB disk at `/var/data` where the challenge games save sessions and the question bank. Push the repo to GitHub, then in Render choose **New → Blueprint** and pick the repo. Set **`CHALLENGE_HOST_PASSWORD`** in the service's Environment settings: anyone who wants to start a session on `/host` needs it. Deploys with a disk have a few seconds of downtime, and games in progress continue afterwards from the saved state. Any host that runs a long-lived Node process with WebSockets works the same way (`npm ci --include=dev && npm run build`, then `npm start`). Serverless hosts such as Vercel won't work, because the game server must stay running.
+`render.yaml` deploys to [Render](https://render.com) as a single Node web service on the **free** plan. Push the repo to GitHub, then in Render choose **New → Blueprint** and pick the repo. The free plan sleeps after 15 minutes without visitors (the first visit then takes about a minute) and has no disk, so the challenge games save to a free [Neon](https://neon.tech) Postgres database. In the service's Environment settings set:
+
+- **`DATABASE_URL`**: the Neon connection string. Without it, saved games and the question bank are lost whenever the server sleeps.
+- **`CHALLENGE_HOST_PASSWORD`**: anyone who wants to start a session on `/host` needs it.
+
+The tables are created on first start. Locally, with no `DATABASE_URL`, games are saved to `data/` instead. Any host that runs a long-lived Node process with WebSockets works the same way (`npm ci --include=dev && npm run build`, then `npm start`). Serverless hosts such as Vercel won't work, because the game server must stay running.
 
 ## Night order
 
@@ -86,7 +91,7 @@ Two-team games for a host and a TV, next to Mafia on the home page. Plan, decisi
 - `/host` is the host's control panel (laptop or tablet): teams and players, question bank, and each game's controls. It sees answers and secrets.
 - `/display/<code>` is the TV. It only receives the public view (built on the server) and can't change anything.
 - `/buzz/<code>` is a player's phone buzzer: pick your name once, then one big button.
-- Run the server on the host's laptop and open the Wi-Fi address on the TV and phones. Sessions and the question bank are saved in `data/` (override with `CHALLENGE_DATA_DIR`), so a refresh or restart keeps the game.
+- Online (Render) or on the host's laptop (open its Wi-Fi address on the TV and phones). Sessions and the question bank are saved to Postgres when `DATABASE_URL` is set, otherwise to `data/` (override with `CHALLENGE_DATA_DIR`), so a refresh, restart or sleep keeps the game.
 
 Built so far: سين جيم. Coming next: معلومات كورة (8 subcategories), حروف, توب 10, الاستحواذ.
 
