@@ -31,7 +31,7 @@ export function isBadgeUrl(raw: string): boolean {
 /** Common Arabic club names → the English name TheSportsDB knows. */
 const ARABIC: Record<string, string> = {
   الهلال: "Al Hilal SFC",
-  النصر: "Al-Nassr",
+  النصر: "Al Nassr",
   الاتحاد: "Al-Ittihad Jeddah",
   الأهلي: "Al-Ahli Saudi",
   الاهلي: "Al-Ahli Saudi",
@@ -62,7 +62,7 @@ const ARABIC: Record<string, string> = {
   نابولي: "Napoli",
   "بايرن ميونخ": "Bayern Munich",
   دورتموند: "Borussia Dortmund",
-  "باريس سان جيرمان": "Paris SG",
+  "باريس سان جيرمان": "Paris Saint Germain",
   "سبورتنغ لشبونة": "Sporting CP",
   بنفيكا: "Benfica",
   بورتو: "Porto",
