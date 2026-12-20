@@ -777,14 +777,6 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
         <circle cx="100" cy="60" r="22" />
         <line x1="100" y1="0" x2="100" y2="60" />
       </svg>
-      {(
-        <div className="tv-confetti ft-late pointer-events-none absolute inset-0 overflow-hidden">
-          {Array.from({ length: 46 }, (_, i) => (
-            <span key={i} style={{ left: `${(i * 37) % 100}%`, background: [color, GOLD, "#ffffff"][i % 3], animationDuration: `${3 + (i % 5) * 0.6}s`, animationDelay: `${(i % 9) * 0.35}s` }} />
-          ))}
-        </div>
-      )}
-
       {/* the whistle */}
       <div className="ft-flash pointer-events-none absolute inset-0 z-20 bg-white" />
       <div className="ft-intro pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-[2vh]">
