@@ -102,6 +102,7 @@ export function lettersTeamOf(s: LettersState, playerId: string): TeamIndex | nu
 
 /** A fresh question slot, keeping the cells and who picks. */
 const clearQuestion = (s: LettersState) => ({
+  locked: false,
   question: null,
   questionShown: false,
   answerShown: false,
@@ -163,6 +164,7 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
       return { ok: true, state: { ...s, cells: dealLetters(rng) } };
     case "pick": {
       if (s.stage !== "pick" && s.stage !== "ready") return fail("اختيار الحرف بين الأسئلة فقط.");
+      if (s.locked) return fail("الحرف ثابت بعد فتح الأزرار. تقدر تغيّر السؤال بس.");
       if (s.stage === "ready" && s.questionShown) return fail("السؤال ظاهر على الشاشة.");
       const c = s.cells[a.cell];
       if (!Number.isInteger(a.cell) || !c) return fail("خلية غير معروفة.");
@@ -172,17 +174,31 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
     }
     case "load": {
       if (s.stage !== "ready") return fail("اختر الحرف أولًا.");
-      if (s.questionShown) return fail("السؤال ظاهر على الشاشة.");
       const text = String(a.question?.text ?? "").trim();
       if (!text) return fail("اكتب السؤال.");
-      return { ok: true, state: { ...s, question: { id: a.question.id ?? null, text, answer: String(a.question.answer ?? "").trim(), notes: String(a.question.notes ?? "").trim() } } };
+      // A swapped question starts hidden and fresh; the one it replaces counts as used.
+      const swapped = !!s.question;
+      const used = s.question?.id ? [...new Set([...(s.usedQuestionIds ?? []), s.question.id])] : (s.usedQuestionIds ?? []);
+      return {
+        ok: true,
+        state: {
+          ...s,
+          question: { id: a.question.id ?? null, text, answer: String(a.question.answer ?? "").trim(), notes: String(a.question.notes ?? "").trim() },
+          questionShown: false,
+          answerShown: false,
+          usedQuestionIds: used,
+          lastJudgement: swapped ? null : s.lastJudgement,
+          tried: [false, false],
+          history: swapped && s.locked ? log("تغيّر السؤال") : s.history,
+        },
+      };
     }
     case "show-question":
       if (!s.question) return fail("لا يوجد سؤال.");
       return { ok: true, state: { ...s, questionShown: true } };
     case "open-buzzers":
       if (s.stage !== "ready" || !s.question) return fail("حمّل السؤال أولًا.");
-      return { ok: true, state: { ...s, stage: "buzzing", questionShown: true } };
+      return { ok: true, state: { ...s, stage: "buzzing", questionShown: true, locked: true, tried: [false, false], responder: null } };
     case "buzz": {
       if (s.stage !== "buzzing") return fail("الأزرار مغلقة.");
       const team = lettersTeamOf(s, a.playerId);
@@ -218,7 +234,8 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
         // Wrong: the chance passes straight to the other team.
         return { ok: true, state: { ...s, tried, responder: { team: opp, playerId: null }, lastJudgement: judged, history: log(`إجابة خاطئة: ${teamName(team)}، الفرصة لـ ${teamName(opp)}`) } };
       }
-      return { ok: true, state: { ...s, tried, stage: "cell-done", responder: null, lastJudgement: judged, timer: pauseTimer(s.timer, now), history: log(`أخطأ الفريقان، «${letter}» تبقى فاضية`) } };
+      // Both missed: the letter stays in play. The host opens the buzzers again or swaps the question.
+      return { ok: true, state: { ...s, tried, stage: "ready", responder: null, lastJudgement: judged, timer: pauseTimer(s.timer, now), history: log(`أخطأ الفريقان، «${letter}» مستمرة`) } };
     }
     case "reveal-answer":
       if (!s.question) return fail("لا يوجد سؤال.");

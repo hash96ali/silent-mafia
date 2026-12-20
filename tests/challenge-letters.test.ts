@@ -59,12 +59,38 @@ describe("حروف play", () => {
     expect(reduceLetters(s, { type: "pick", cell: 0 }, ctx).ok).toBe(false); // taken
   });
 
-  it("both wrong leaves the cell empty", () => {
-    let s = run(started(), { type: "pick", cell: 3 }, { type: "load", question: q }, { type: "open-buzzers" }, { type: "buzz", playerId: "b1" }, { type: "judge", correct: false }, { type: "judge", correct: false });
-    expect(s.stage).toBe("cell-done");
+  it("both wrong keeps the letter in play: buzzers again, or a new question for the same letter", () => {
+    const q2 = { id: "q2", text: "سؤال ثاني", answer: "جواب ثاني", notes: "" };
+    let s = run(started(), { type: "pick", cell: 3 }, { type: "load", question: { ...q, id: "q1" } }, { type: "open-buzzers" }, { type: "buzz", playerId: "b1" }, { type: "judge", correct: false }, { type: "judge", correct: false });
+    expect(s.stage).toBe("ready");
+    expect(s.cell).toBe(3);
     expect(s.cells[3].owner).toBeNull();
+    // The letter can't change any more.
+    expect(reduceLetters(s, { type: "pick", cell: 4 }, ctx).ok).toBe(false);
+
+    // Same question again: both teams may buzz.
+    s = run(s, { type: "open-buzzers" });
+    expect(s.tried).toEqual([false, false]);
+    s = run(s, { type: "buzz", playerId: "a1" }, { type: "judge", correct: false }, { type: "judge", correct: false });
+    expect(s.stage).toBe("ready");
+
+    // Or swap the question: it starts hidden, the old one counts as used.
+    s = run(s, { type: "load", question: q2 });
+    expect(s.question?.text).toBe("سؤال ثاني");
+    expect(s.questionShown).toBe(false);
+    expect(s.usedQuestionIds).toContain("q1");
+    expect(JSON.stringify(lettersPublic(s, players))).not.toContain("سؤال ثاني");
+    s = run(s, { type: "open-buzzers" }, { type: "buzz", playerId: "a1" }, { type: "judge", correct: true });
+    expect(s.cells[3].owner).toBe(0);
+    expect(s.picker).toBe(0);
     s = run(s, { type: "next-cell" });
     expect(s.stage).toBe("pick");
+    expect(s.locked).toBe(false);
+  });
+
+  it("the letter can still be changed before the buzzers open", () => {
+    let s = run(started(), { type: "pick", cell: 3 }, { type: "load", question: q }, { type: "pick", cell: 4 });
+    expect(s.cell).toBe(4);
   });
 
   it("linking the edges wins the board (1 point), then a new board, then the end", () => {

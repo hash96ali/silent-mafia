@@ -177,7 +177,8 @@ function Scores({ view, s }: { view: HostView; s: LettersState }) {
 
 function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
   const paused = s.status === "paused";
-  const canPick = !paused && (s.stage === "pick" || (s.stage === "ready" && !s.questionShown));
+  const canPick = !paused && !s.locked && (s.stage === "pick" || (s.stage === "ready" && !s.questionShown));
+  const bothMissed = s.stage === "ready" && s.tried[0] && s.tried[1];
   const fresh = s.stage === "pick" && s.cells.every((c) => c.owner === null);
   const letter = s.cell !== null ? s.cells[s.cell]?.letter : null;
   const pickerName = s.picker === null ? "المقدّم" : view.teams[s.picker].name;
@@ -206,12 +207,23 @@ function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
               <span className="rounded-full px-3 py-0.5 font-bold" style={s.picker === null ? { background: "#fde04733", color: "#fde047" } : { background: `${view.teams[s.picker].color}33`, color: view.teams[s.picker].color }}>
                 {pickerName}
               </span>
-              {canPick && <span className="text-xs text-neutral-500">اضغط على خلية فاضية</span>}
+              {canPick && <span className="text-xs text-neutral-500">اضغط الحرف اللي يختارونه</span>}
             </>
           )}
         </div>
         <HexBoard cells={s.cells} teams={view.teams} vertical={s.vertical} selected={s.cell} path={s.path} onPick={canPick ? (i) => go({ type: "pick", cell: i }) : undefined} className="mx-auto block w-full max-w-lg" />
       </Card>
+
+      {bothMissed && (
+        <Card title="أخطأ الفريقان">
+          <p className="text-white">
+            حرف «{letter}» مستمر. افتح الأزرار مرة ثانية على نفس السؤال، أو غيّر السؤال من القائمة تحت.
+          </p>
+          <Btn tone="primary" className="mt-3 w-full py-3 text-base" disabled={paused} onClick={() => go({ type: "open-buzzers" })}>
+            <Zap className="size-5" /> افتح الأزرار مرة ثانية
+          </Btn>
+        </Card>
+      )}
 
       {s.stage === "ready" && letter && !paused && <QuestionPicker view={view} s={s} letter={letter} go={go} />}
 
@@ -226,7 +238,7 @@ function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
                 <Eye className="size-4" /> اعرض السؤال
               </Btn>
             )}
-            {s.stage === "ready" && (
+            {s.stage === "ready" && !bothMissed && (
               <Btn tone="primary" disabled={paused} onClick={() => go({ type: "open-buzzers" })}>
                 <Zap className="size-4" /> افتح الأزرار
               </Btn>

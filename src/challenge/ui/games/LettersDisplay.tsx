@@ -137,6 +137,12 @@ function SidePanel({ view, s, now, showTimer }: { view: PublicView; s: LettersPu
         <p className="tv-pulse text-[2.2vw] font-bold text-white/60">استعدوا للسؤال…</p>
       )}
 
+      {s.stage === "ready" && s.tried[0] && s.tried[1] && (
+        <p className="tv-rise text-[2.2vw] font-black text-rose-300" style={{ textShadow: "0 0 2vh #fb7185" }}>
+          أخطأ الفريقان · الحرف مستمر
+        </p>
+      )}
+
       {s.stage === "buzzing" && (
         <p className="tv-pulse lt-shimmer bg-clip-text text-[3.2vw] font-black text-transparent" style={NEON_TEXT}>
           اضغطوا الآن!

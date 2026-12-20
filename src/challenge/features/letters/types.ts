@@ -6,7 +6,9 @@ import type { GameStatus, HistoryEntry, TeamIndex, Timer } from "../../shared/ty
  *   bottom edge, the other links the right edge to the left edge.
  * - The host picks the first letter; after that, the team that answers right picks the next one.
  * - Players buzz from their phones; the first team to buzz answers. A wrong answer passes
- *   the chance to the other team; if both miss, the cell stays empty.
+ *   the chance to the other team. If both miss, the letter stays in play: the host opens the
+ *   buzzers again or swaps the question (never the letter) until someone answers.
+ * - The host clicks every letter on the board; the picking team just says which one.
  * - The questions come from the bank, filed under their letter.
  * - Each board won is 1 point; the host sets how many boards.
  */
@@ -39,6 +41,8 @@ export type LettersState = {
   /** Who chooses the next cell; null means the host (the first cell of a board). */
   picker: TeamIndex | null;
   cell: number | null;
+  /** Set once the buzzers opened on this cell: from then on the letter can't change, only the question. */
+  locked?: boolean;
   question: { id: string | null; text: string; answer: string; notes: string } | null;
   questionShown: boolean;
   answerShown: boolean;
