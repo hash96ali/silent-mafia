@@ -743,7 +743,8 @@ function Marquee({ children, className = "" }: { children: ReactNode; className?
 
 /**
  * Final results, directed like a show's closing segment: the 90+ sign lights up, the scoreboard
- * wall fills one round type at a time while both totals tick up, then the winning column is lit.
+ * wall fills one round type at a time while both totals tick up, then the loser's column dims
+ * and the winner's total lights up in its color.
  */
 function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   const played = s.selected.map((x) => x.id).filter((id) => s.completed.includes(id) || s.bySub[id]);
@@ -772,14 +773,9 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
     const c = view.teams[team].color;
     return (
       <div className="relative transition-all duration-700" style={{ opacity: dim(team) ? 0.4 : 1, filter: dim(team) ? "grayscale(0.8)" : "none" }}>
-        {lit(team) && (
-          <div className="pointer-events-none absolute inset-x-[-20vw] top-1/2 flex -translate-y-1/2 justify-center">
-            <div className="sb-rays size-[48vh] rounded-full" />
-          </div>
-        )}
         <p
           className={`relative flex ${tight ? "h-[8vh] text-[3vw]" : "h-[10vh] text-[3.4vw]"} items-center justify-center leading-none font-black transition-all duration-700`}
-          style={{ color: lit(team) ? "#fff" : c, textShadow: lit(team) ? `0 0 0.6vh ${c}, 0 0 2.5vh ${c}, 0 0.4vh 1vh rgb(0 0 0 / 0.8)` : `0 0.4vh 1.5vh rgb(0 0 0 / 0.5)`, transform: lit(team) ? "scale(1.08)" : "none" }}
+          style={{ color: c, textShadow: "0 0.4vh 1.5vh rgb(0 0 0 / 0.5)" }}
         >
           {view.teams[team].name}
         </p>
