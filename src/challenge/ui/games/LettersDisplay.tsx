@@ -173,9 +173,10 @@ function StatusSide({ view, s, now, showTimer }: { view: PublicView; s: LettersP
         </div>
       )}
 
-      {s.stage === "cell-done" && (
-        <p className="tv-rise text-[2vw] font-black" style={{ color: owner != null ? view.teams[owner].color : "#c4b5fd", textShadow: `0 0 2vh ${owner != null ? view.teams[owner].color : "#a855f7"}` }}>
-          {owner != null ? `«${letter}» صار لـ ${view.teams[owner].name}` : `«${letter}» تبقى فاضية`}
+      {/* A won letter speaks for itself on the board; only a letter closed with no winner gets a line. */}
+      {s.stage === "cell-done" && owner == null && (
+        <p className="tv-rise text-[2vw] font-black text-violet-300" style={{ textShadow: "0 0 2vh #a855f7" }}>
+          «{letter}» تبقى فاضية
         </p>
       )}
     </div>
