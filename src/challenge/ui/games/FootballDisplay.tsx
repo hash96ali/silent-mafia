@@ -743,10 +743,10 @@ function Marquee({ children, className = "" }: { children: ReactNode; className?
   );
 }
 
-/** Final results as a game-show reveal: podiums rise, scores count up, a pause, then the winner is lit and the tally board flips in. */
+/** Final results as a game show: podiums rise, scores count up, the winner is lit, then each round type's points flip in. */
 function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   const w = s.scores[0] === s.scores[1] ? null : s.scores[0] > s.scores[1] ? 0 : 1;
-  const score = [useCountUp(s.scores[0], 900, 1400), useCountUp(s.scores[1], 900, 1400)];
+  const score = [useCountUp(s.scores[0], 600, 1400), useCountUp(s.scores[1], 600, 1400)];
   const played = s.selected.map((x) => x.id).filter((id) => s.completed.includes(id) || s.bySub[id]);
 
   const podium = (t: TeamIndex) => {
@@ -805,9 +805,6 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
       <div className="relative mt-[12vh] flex w-full items-end justify-center gap-[2vw]">
         {podium(0)}
         <div className="relative z-20 flex h-[44vh] w-[26vw] flex-col items-center justify-start">
-          <p className="gs-suspense absolute top-[8vh] text-[3.6vw] font-black text-white" style={{ textShadow: `0 0 4vh ${ROYAL}` }}>
-            {w === null ? "والنتيجة…" : "والفائز هو…"}
-          </p>
           <div className="gs-reveal flex flex-col items-center gap-[2vh]">
             <Trophy className="size-[13vh]" style={{ color: GOLD, filter: `drop-shadow(0 0 3vh ${GOLD})` }} fill={`${GOLD}55`} strokeWidth={1.4} />
             <Marquee>
@@ -824,27 +821,36 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
       </div>
 
       {played.length > 0 && (
-        <div className="relative z-10 mt-auto flex flex-wrap justify-center gap-[0.8vw]">
-          {played.map((id, i) => {
-            const p = s.bySub[id] ?? [0, 0];
-            const lead = p[0] === p[1] ? null : p[0] > p[1] ? 0 : 1;
-            const Icon = SUB_THEME[id].icon;
-            return (
-              <div key={id} className="gs-flip flex w-[10.6vw] flex-col overflow-hidden rounded-[0.5vw]" style={{ animationDelay: `${4.4 + i * 0.12}s`, background: "#071233", boxShadow: `inset 0 0 0 0.25vh ${GOLD}66` }}>
-                <p className="flex items-center justify-center gap-[0.4vw] py-[0.7vh] text-[1vw] font-black" style={{ background: GOLD, color: "#2a1a00" }}>
-                  <Icon className="size-[1vw]" /> {SUB_NAMES[id]}
-                </p>
-                <div className="flex items-center justify-center gap-[0.8vw] py-[0.6vh] text-[2vw] leading-tight font-black tabular-nums">
-                  {TEAMS.map((t, k) => (
-                    <span key={t} className="contents">
-                      {k === 1 && <span className="text-[1.2vw] text-white/30">–</span>}
-                      <span style={{ color: lead === t ? view.teams[t].color : p[t] ? "#fff" : "rgb(255 255 255 / 0.3)", textShadow: lead === t ? `0 0 1.5vh ${view.teams[t].color}` : "none" }}>{p[t]}</span>
-                    </span>
-                  ))}
+        <div className="gs-in relative z-10 mt-auto rounded-[1vw] px-[1.6vw] pt-[1.2vh] pb-[1.6vh]" style={{ animationDelay: "2.3s", background: "linear-gradient(180deg, rgb(19 41 107 / 0.92), rgb(7 18 51 / 0.95))", boxShadow: `inset 0 0 0 0.25vh ${GOLD}88, 0 2vh 5vh -2vh rgb(0 0 0 / 0.8)` }}>
+          <p className="mb-[1vh] text-[1.15vw] font-black tracking-wide" style={{ color: GOLD }}>
+            نقاط كل فقرة
+          </p>
+          <div className="flex items-stretch justify-center gap-[0.7vw]">
+            {played.map((id, i) => {
+              const p = s.bySub[id] ?? [0, 0];
+              const lead = p[0] === p[1] ? null : p[0] > p[1] ? 0 : 1;
+              const Icon = SUB_THEME[id].icon;
+              return (
+                <div key={id} className="gs-flip flex w-[10.4vw] flex-col items-center gap-[0.8vh] rounded-[0.6vw] px-[0.6vw] pt-[1vh] pb-[0.9vh]" style={{ animationDelay: `${2.4 + i * 0.1}s`, background: "#071233" }}>
+                  <span className="flex size-[4.2vh] items-center justify-center rounded-full" style={{ background: `linear-gradient(180deg, ${GOLD}, #d48806)`, boxShadow: `0 0 1.6vh ${GOLD}88` }}>
+                    <Icon className="size-[2.3vh] text-[#2a1a00]" strokeWidth={2.2} />
+                  </span>
+                  <span className="text-[1vw] leading-none font-black whitespace-nowrap text-white">{SUB_NAMES[id]}</span>
+                  <div className="flex w-full gap-[0.4vw]">
+                    {TEAMS.map((t) => {
+                      const c = view.teams[t].color;
+                      const on = lead === t || (lead === null && p[t] > 0);
+                      return (
+                        <span key={t} className="flex flex-1 items-center justify-center rounded-[0.4vw] py-[0.3vh] text-[1.9vw] leading-tight font-black tabular-nums" style={on ? { background: c, color: "#0a1840", boxShadow: `0 0 1.6vh ${c}88` } : { boxShadow: `inset 0 0 0 0.2vh ${c}66`, color: p[t] ? "#fff" : "rgb(255 255 255 / 0.3)" }}>
+                          {p[t]}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
