@@ -18,8 +18,15 @@ const PAD = 26;
 export const BOARD_W = SIZE * W + W / 2 + PAD * 2;
 export const BOARD_H = 2 * R + (SIZE - 1) * 1.5 * R + PAD * 2;
 
-/** Bright letter inks for the free cells, so the board looks like a toy box, not a spreadsheet. */
-export const LETTER_INKS = ["#e11d48", "#7c3aed", "#0891b2", "#d97706", "#16a34a", "#db2777", "#2563eb", "#ea580c"];
+/** The neon look: dark glass cells with violet rims, the picked cell lit fuchsia, owned cells in the team's colour. */
+export const NEON = {
+  free: ["#1d1530", "#120c22"],
+  rim: "#a855f7",
+  ink: "#f5f3ff",
+  pick: ["#f0abfc", "#c026d3"],
+  pickRim: "#f5d0fe",
+  glow: "#d946ef",
+} as const;
 
 export function centre(i: number) {
   const r = Math.floor(i / SIZE);
@@ -105,12 +112,12 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
     <svg viewBox={`0 0 ${BOARD_W.toFixed(0)} ${BOARD_H.toFixed(0)}`} className={className} style={style} direction="ltr" role="img" aria-label="لوحة الحروف">
       <defs>
         <linearGradient id={`${uid}-free`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#f1e9ff" />
+          <stop offset="0" stopColor={NEON.free[0]} />
+          <stop offset="1" stopColor={NEON.free[1]} />
         </linearGradient>
         <linearGradient id={`${uid}-pick`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fef08a" />
-          <stop offset="1" stopColor="#f59e0b" />
+          <stop offset="0" stopColor={NEON.pick[0]} />
+          <stop offset="1" stopColor={NEON.pick[1]} />
         </linearGradient>
         {([0, 1] as TeamIndex[]).map((t) => (
           <linearGradient key={t} id={`${uid}-team${t}`} x1="0" y1="0" x2="0" y2="1">
@@ -136,7 +143,7 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
       {(["top", "bottom", "left", "right"] as const).map((e) => {
         const color = e === "top" || e === "bottom" ? vColor : hColor;
         return (
-          <g key={e} stroke={color} strokeWidth="11" strokeLinecap="round" filter={animated ? `url(#${uid}-glow)` : undefined}>
+          <g key={e} stroke={color} strokeWidth="11" strokeLinecap="round" filter={`url(#${uid}-glow)`}>
             {EDGES[e].map((s, k) => (
               <line key={k} {...s} />
             ))}
@@ -153,7 +160,7 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
         const free = c.owner === null;
         const clickable = !!onPick && free;
         const fill = isSel ? `url(#${uid}-pick)` : free ? `url(#${uid}-free)` : `url(#${uid}-team${c.owner})`;
-        const ink = isSel ? "#3b0764" : free ? LETTER_INKS[i % LETTER_INKS.length] : "#ffffff";
+        const ink = free ? NEON.ink : "#ffffff";
         const dim = won && !lit;
         const order = lit ? path.indexOf(i) : 0;
         return (
@@ -166,7 +173,13 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
             data-letter={c.letter}
             data-owner={c.owner ?? ""}
           >
-            <polygon points={hexPoints(x, y, R - 3)} fill={fill} stroke={isSel ? "#fde047" : lit ? "#ffffff" : free ? "#c4b5fd" : teams[c.owner!].color} strokeWidth={isSel || lit ? 5 : 2.5} filter={isSel || lit ? `url(#${uid}-glow)` : undefined} />
+            <polygon
+              points={hexPoints(x, y, R - 3)}
+              fill={fill}
+              stroke={isSel ? NEON.pickRim : lit ? "#ffffff" : free ? NEON.rim : teams[c.owner!].color}
+              strokeWidth={isSel || lit ? 5 : 2.5}
+              filter={!free || isSel || lit ? `url(#${uid}-glow)` : undefined}
+            />
             {/* Light from the top, a little shade at the bottom: the owned and picked cells look like glossy tiles. */}
             {(!free || isSel) && <polygon points={hexPoints(x, y, R - 3)} fill={`url(#${uid}-shade)`} />}
             <text
