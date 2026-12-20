@@ -265,7 +265,7 @@ body {
 
 /* 90+ final results, directed as a show's closing segment:
    lights up on the 90+ sign, the scoreboard wall builds row by row while the totals tick,
-   then the winner's column is lit and stamped البطل. */
+   then the winner's column is lit. */
 .gs-bulbs {
   background: radial-gradient(circle, #fffbe6 0 0.18vw, #fbbf24 0.32vw, rgb(251 191 36 / 0.25) 0.45vw, transparent 0.6vw) 0 0 / 1.8vw 1.8vw;
   animation: gs-blink 0.9s steps(1) infinite;
@@ -286,7 +286,7 @@ body {
 }
 @keyframes sb-sweep-beam { from { transform: rotate(var(--from)); } to { transform: rotate(var(--to)); } }
 .sb-rays {
-  background: repeating-conic-gradient(from 0deg, rgb(251 191 36 / 0.5) 0 7deg, transparent 7deg 20deg);
+  background: repeating-conic-gradient(from 0deg, rgb(251 191 36 / 0.3) 0 7deg, transparent 7deg 20deg);
   -webkit-mask: radial-gradient(circle, #000 12%, transparent 66%);
   mask: radial-gradient(circle, #000 12%, transparent 66%);
   animation: sb-spin 16s linear infinite, sb-fade 0.8s ease-out both;
@@ -306,10 +306,8 @@ body {
 @keyframes sb-flash { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
 .sb-tick { animation: sb-tick 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 @keyframes sb-tick { 0% { transform: scale(1.35); filter: brightness(1.8); } 100% { transform: none; } }
-.sb-stamp { animation: sb-stamp 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
-@keyframes sb-stamp { from { opacity: 0; transform: scale(2.6) rotate(-25deg); } to { opacity: 1; transform: rotate(-8deg); } }
 .sb-glow { animation: sb-glow 1.4s ease-in-out infinite alternate; }
 @keyframes sb-glow { from { filter: brightness(1); } to { filter: brightness(1.25); } }
 @media (prefers-reduced-motion: reduce) {
-  .gs-bulbs, .gs-in, .sb-beam, .sb-rays, .sb-row, .sb-row::after, .sb-tick, .sb-stamp, .sb-glow { animation: none; }
+  .gs-bulbs, .gs-in, .sb-beam, .sb-rays, .sb-row, .sb-row::after, .sb-tick, .sb-glow { animation: none; }
 }

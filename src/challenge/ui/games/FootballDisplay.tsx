@@ -743,8 +743,7 @@ function Marquee({ children, className = "" }: { children: ReactNode; className?
 
 /**
  * Final results, directed like a show's closing segment: the 90+ sign lights up, the scoreboard
- * wall fills one round type at a time while both totals tick up, then the winning column is lit
- * and stamped البطل.
+ * wall fills one round type at a time while both totals tick up, then the winning column is lit.
  */
 function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   const played = s.selected.map((x) => x.id).filter((id) => s.completed.includes(id) || s.bySub[id]);
@@ -778,20 +777,12 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
             <div className="sb-rays size-[48vh] rounded-full" />
           </div>
         )}
-        <div
-          className={`relative flex ${tight ? "h-[9vh]" : "h-[11vh]"} flex-col items-center justify-center`}
-          style={{ clipPath: "polygon(5% 0, 100% 0, 95% 100%, 0 100%)", background: `linear-gradient(180deg, ${c}, ${c}b0)`, boxShadow: lit(team) ? `0 0 60px ${c}` : "none" }}
+        <p
+          className={`relative flex ${tight ? "h-[8vh] text-[3vw]" : "h-[10vh] text-[3.4vw]"} items-center justify-center leading-none font-black transition-all duration-700`}
+          style={{ color: lit(team) ? "#fff" : c, textShadow: lit(team) ? `0 0 0.6vh ${c}, 0 0 2.5vh ${c}, 0 0.4vh 1vh rgb(0 0 0 / 0.8)` : `0 0.4vh 1.5vh rgb(0 0 0 / 0.5)`, transform: lit(team) ? "scale(1.08)" : "none" }}
         >
-          <p className="text-[2.6vw] leading-none font-black text-white" style={{ textShadow: "0 0.4vh 1.5vh rgb(0 0 0 / 0.45)" }}>
-            {view.teams[team].name}
-          </p>
-          <p className="mt-[0.6vh] text-[1vw] font-bold text-white/85">{s.lineup[team].join(" · ")}</p>
-        </div>
-        {lit(team) && (
-          <span className="sb-stamp absolute -top-[3vh] -left-[1vw] z-10 rounded-[0.5vw] px-[1.2vw] py-[0.4vh] text-[1.6vw] font-black text-[#2a1a00]" style={{ background: `linear-gradient(180deg, #ffe08a, ${GOLD})`, boxShadow: `0 0 30px ${GOLD}, inset 0 0 0 0.25vh #fff8` }}>
-            {w === null ? "تعادل" : "البطل"}
-          </span>
-        )}
+          {view.teams[team].name}
+        </p>
       </div>
     );
   };
@@ -822,20 +813,11 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
       <div className="sb-beam" style={{ left: "6vw", ["--from" as string]: "-20deg", ["--to" as string]: "-6deg", animationDelay: "-3s" }} />
 
       <Marquee className="gs-in z-10">
-        <p key={finale ? "f" : "s"} className={`px-[3vw] py-[1.4vh] text-[2.2vw] leading-none font-black text-white ${finale ? "tv-pop" : ""}`}>
-          {finale ? (
-            w === null ? (
-              <span style={{ color: GOLD }}>تعادل!</span>
-            ) : (
-              <>
-                <span style={{ color: view.teams[w].color }}>{view.teams[w].name}</span> بطل <span style={{ color: GOLD }}><bdi dir="ltr">90+</bdi></span>
-              </>
-            )
-          ) : (
-            <>
-              <span style={{ color: GOLD }}><bdi dir="ltr">90+</bdi></span> · النتيجة النهائية
-            </>
-          )}
+        <p className="px-[3vw] py-[1.4vh] text-[2.2vw] leading-none font-black text-white">
+          <span style={{ color: GOLD }}>
+            <bdi dir="ltr">90+</bdi>
+          </span>{" "}
+          · النتيجة النهائية
         </p>
       </Marquee>
 
