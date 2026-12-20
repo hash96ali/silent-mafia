@@ -8,6 +8,7 @@ import { useDisplay } from "../client";
 import { FootballDisplay } from "../games/FootballDisplay";
 import { LettersDisplay } from "../games/LettersDisplay";
 import { SinJeemDisplay } from "../games/SinJeemDisplay";
+import { Top10Display } from "../games/Top10Display";
 
 /** The TV. Read-only: it only receives the public view. */
 export function DisplayApp({ code }: { code: string }) {
@@ -31,6 +32,8 @@ export function DisplayApp({ code }: { code: string }) {
         <SinJeemDisplay view={view} state={view.game.state} offset={offset.current} />
       ) : view.game?.id === "letters" ? (
         <LettersDisplay view={view} state={view.game.state} offset={offset.current} />
+      ) : view.game?.id === "top10" ? (
+        <Top10Display view={view} state={view.game.state} offset={offset.current} />
       ) : view.game?.id === "football" ? (
         <FootballDisplay view={view} state={view.game.state} offset={offset.current} />
       ) : (

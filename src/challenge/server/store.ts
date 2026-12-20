@@ -1,6 +1,7 @@
 import { initFootball } from "../features/football/logic";
 import { initLetters } from "../features/letters/logic";
 import { initSinJeem } from "../features/sin-jeem/logic";
+import { initTop10 } from "../features/top10/logic";
 import type { ChallengeSession, GameId, Question, QuestionDraft } from "../shared/types";
 import type { Persistence } from "./persistence";
 import { newId } from "./session";
@@ -42,8 +43,8 @@ export async function openStore(persistence: Persistence, log: (msg: string) => 
       continue;
     }
     // Sessions saved before a game existed get a fresh copy of it.
-    s.games = { sinJeem: s.games?.sinJeem ?? initSinJeem(), football: s.games?.football ?? initFootball(), letters: s.games?.letters ?? initLetters() };
-    s.undo = { sinJeem: s.undo?.sinJeem ?? [], football: s.undo?.football ?? [], letters: s.undo?.letters ?? [] };
+    s.games = { sinJeem: s.games?.sinJeem ?? initSinJeem(), football: s.games?.football ?? initFootball(), letters: s.games?.letters ?? initLetters(), top10: s.games?.top10 ?? initTop10() };
+    s.undo = { sinJeem: s.undo?.sinJeem ?? [], football: s.undo?.football ?? [], letters: s.undo?.letters ?? [], top10: s.undo?.top10 ?? [] };
     sessions.set(s.code, s);
   }
   let content: Question[] = saved.content;

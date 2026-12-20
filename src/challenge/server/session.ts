@@ -6,6 +6,8 @@ import { initLetters, lettersPublic, lettersTeamOf, reduceLetters, resetLetters 
 import type { LettersAction } from "../features/letters/types";
 import { initSinJeem, reduceSinJeem, resetSinJeem, sinJeemPublic, teamOf } from "../features/sin-jeem/logic";
 import type { SinJeemAction } from "../features/sin-jeem/types";
+import { initTop10, reduceTop10, resetTop10, top10Deadline, top10Public, top10Restored, top10Undoable } from "../features/top10/logic";
+import type { Top10Action } from "../features/top10/types";
 import type {
   BuiltGameId,
   BuzzView,
@@ -48,8 +50,8 @@ export function createSession(code: string, now: number): ChallengeSession {
     ],
     players: [],
     activeGame: null,
-    games: { sinJeem: initSinJeem(), football: initFootball(), letters: initLetters() },
-    undo: { sinJeem: [], football: [], letters: [] },
+    games: { sinJeem: initSinJeem(), football: initFootball(), letters: initLetters(), top10: initTop10() },
+    undo: { sinJeem: [], football: [], letters: [], top10: [] },
   };
 }
 
@@ -64,17 +66,18 @@ function cleanName(raw: unknown): string | null {
 
 const isTeam = (t: unknown): t is TeamIndex => t === 0 || t === 1;
 
-/** Takes a player out of every game's lineup. */
+/** Takes a player out of every game's lineup. توب 10 plays by team and has none. */
 function dropFromLineups(s: ChallengeSession, playerId: string): ChallengeSession["games"] {
   const drop = (l: [string[], string[]]): [string[], string[]] => [l[0].filter((id) => id !== playerId), l[1].filter((id) => id !== playerId)];
   return {
     sinJeem: { ...s.games.sinJeem, lineup: drop(s.games.sinJeem.lineup) },
     football: { ...s.games.football, lineup: drop(s.games.football.lineup) },
     letters: { ...s.games.letters, lineup: drop(s.games.letters.lineup) },
+    top10: s.games.top10,
   };
 }
 
-const BUILT: BuiltGameId[] = ["sinJeem", "football", "letters"];
+const BUILT: BuiltGameId[] = ["sinJeem", "football", "letters", "top10"];
 
 /** Applies one host action. Pure: returns a new session. */
 export function reduceSession(s: ChallengeSession, a: SessionAction, now: number): Result {
@@ -118,7 +121,7 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
       if (!BUILT.includes(a.game)) return fail("لعبة غير معروفة.");
       const stack = s.undo[a.game];
       if (!stack?.length) return fail("لا يوجد شيء للتراجع عنه.");
-      const prev = stack[stack.length - 1];
+      const prev = a.game === "top10" ? top10Restored(s.undo.top10[s.undo.top10.length - 1], now) : stack[stack.length - 1];
       return done({ ...s, games: { ...s.games, [a.game]: prev }, undo: { ...s.undo, [a.game]: stack.slice(0, -1) } });
     }
     case "game:reset": {
@@ -126,6 +129,7 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
       if (a.game === "sinJeem") return done({ ...s, games: { ...s.games, sinJeem: resetSinJeem(s.games.sinJeem) }, undo: { ...s.undo, sinJeem: [] } });
       if (a.game === "football") return done({ ...s, games: { ...s.games, football: resetFootball(s.games.football) }, undo: { ...s.undo, football: [] } });
       if (a.game === "letters") return done({ ...s, games: { ...s.games, letters: resetLetters(s.games.letters) }, undo: { ...s.undo, letters: [] } });
+      if (a.game === "top10") return done({ ...s, games: { ...s.games, top10: resetTop10(s.games.top10) }, undo: { ...s.undo, top10: [] } });
       return fail("لعبة غير معروفة.");
     }
     case "game": {
@@ -152,6 +156,13 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
         if (!res.ok) return res;
         const stack = a.action.type !== "timer" ? [...s.undo.letters, prev].slice(-UNDO_LIMIT) : s.undo.letters;
         return done({ ...s, games: { ...s.games, letters: res.state }, undo: { ...s.undo, letters: stack } });
+      }
+      if (a.game === "top10") {
+        const prev = s.games.top10;
+        const res = reduceTop10(prev, a.action as Top10Action, ctx);
+        if (!res.ok) return res;
+        const stack = top10Undoable(a.action as Top10Action) ? [...s.undo.top10, prev].slice(-UNDO_LIMIT) : s.undo.top10;
+        return done({ ...s, games: { ...s.games, top10: res.state }, undo: { ...s.undo, top10: stack } });
       }
       return fail("لعبة غير معروفة.");
     }
@@ -185,7 +196,7 @@ export function hostView(s: ChallengeSession, content: Question[], now: number):
     players: s.players,
     activeGame: s.activeGame,
     games: s.games,
-    undoCount: { sinJeem: s.undo.sinJeem.length, football: s.undo.football.length, letters: s.undo.letters.length },
+    undoCount: { sinJeem: s.undo.sinJeem.length, football: s.undo.football.length, letters: s.undo.letters.length, top10: s.undo.top10.length },
     content,
     serverNow: now,
   };
@@ -199,7 +210,9 @@ export function publicView(s: ChallengeSession, now: number): PublicView {
         ? { id: "football", state: footballPublic(s.games.football, s.players) }
         : s.activeGame === "letters"
           ? { id: "letters", state: lettersPublic(s.games.letters, s.players) }
-          : null;
+          : s.activeGame === "top10"
+            ? { id: "top10", state: top10Public(s.games.top10) }
+            : null;
   return { code: s.code, teams: s.teams, activeGame: s.activeGame, game, serverNow: now };
 }
 
@@ -240,6 +253,10 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
 
 /** When the server must next act on its own for this session (a timer that moves the game on), if ever. */
 export function sessionDeadline(s: ChallengeSession): { at: number; action: SessionAction } | null {
-  const d = footballDeadline(s.games.football);
-  return d ? { at: d.at, action: { type: "game", game: "football", action: d.action } } : null;
+  const f = footballDeadline(s.games.football);
+  const t = top10Deadline(s.games.top10);
+  const all: { at: number; action: SessionAction }[] = [];
+  if (f) all.push({ at: f.at, action: { type: "game", game: "football", action: f.action } });
+  if (t) all.push({ at: t.at, action: { type: "game", game: "top10", action: t.action } });
+  return all.sort((a, b) => a.at - b.at)[0] ?? null;
 }

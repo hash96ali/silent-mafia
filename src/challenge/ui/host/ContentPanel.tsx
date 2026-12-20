@@ -37,7 +37,7 @@ const empty = (game: GameId, sub: string | null = null): QuestionDraft => ({
   answer: "",
   hint: "",
   notes: "",
-  items: sub === "career" ? ["", ""] : [],
+  items: sub === "career" ? ["", ""] : game === "top10" ? Array(10).fill("") : [],
   media: null,
   itemMedia: [],
 });
@@ -66,6 +66,7 @@ export function ContentPanel({ view }: { view: HostView }) {
   const { report, toast } = useErrors();
   const football = game === "football";
   const letters = game === "letters";
+  const top10 = game === "top10";
   const sub = football ? fbSub : letters ? letter : null;
   const named = football && NAMED.includes(fbSub);
   const list = view.content.filter(
@@ -99,7 +100,7 @@ export function ContentPanel({ view }: { view: HostView }) {
       answer: q.answer,
       hint: q.hint,
       notes: q.notes,
-      items: q.items ?? [],
+      items: q.game === "top10" ? Array.from({ length: 10 }, (_, i) => q.items?.[i] ?? "") : (q.items ?? []),
       media: q.media ?? null,
       itemMedia: q.itemMedia ?? [],
     });
@@ -155,7 +156,8 @@ export function ContentPanel({ view }: { view: HostView }) {
     (!football ||
       fbSub !== "career" ||
       items.filter((x) => x.trim()).length >= 2) &&
-    (!football || fbSub !== "commentator" || !!draft.media);
+    (!football || fbSub !== "commentator" || !!draft.media) &&
+    (!top10 || (items.length === 10 && items.every((x) => x.trim())));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
@@ -227,7 +229,26 @@ export function ContentPanel({ view }: { view: HostView }) {
               />
             </Labeled>
           )}
-          {!(football && fbSub === "auction") && (
+          {top10 && (
+            <Labeled label="العشر إجابات بالترتيب (الأبعد نقاطها أكثر)">
+              <div className="flex flex-col gap-2">
+                {Array.from({ length: 10 }, (_, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <span className="w-14 shrink-0 text-xs font-bold text-neutral-400">
+                      رقم <bdi>{i + 1}</bdi>
+                    </span>
+                    <input
+                      className={field}
+                      placeholder={i === 0 ? "نقطة" : i === 1 ? "نقطتين" : `${i + 1} نقاط`}
+                      value={items[i] ?? ""}
+                      onChange={(e) => setStage(i, e.target.value)}
+                    />
+                  </div>
+                ))}
+              </div>
+            </Labeled>
+          )}
+          {!(football && fbSub === "auction") && !top10 && (
             <Labeled
               label={
                 named
@@ -371,7 +392,7 @@ export function ContentPanel({ view }: { view: HostView }) {
               </span>
             </Labeled>
           )}
-          {!football && (
+          {!football && !top10 && (
             <Labeled label="تلميح (اختياري)">
               <input
                 className={field}
@@ -428,7 +449,7 @@ export function ContentPanel({ view }: { view: HostView }) {
                 )}
                 {!!q.items?.length && (
                   <p className="mt-1 text-xs text-neutral-400">
-                    {q.items.join(" ← ")}
+                    {q.game === "top10" ? q.items.map((x, i) => `${i + 1}. ${x}`).join("  ·  ") : q.items.join(" ← ")}
                   </p>
                 )}
                 {q.media && (

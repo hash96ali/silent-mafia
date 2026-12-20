@@ -6,6 +6,7 @@ import type { FootballPublic } from "../features/football/public";
 import type { FootballAction, FootballState } from "../features/football/types";
 import type { LettersAction, LettersPublic, LettersState } from "../features/letters/types";
 import type { SinJeemAction, SinJeemPublic, SinJeemState } from "../features/sin-jeem/types";
+import type { Top10Action, Top10Public, Top10State } from "../features/top10/types";
 
 export type TeamIndex = 0 | 1;
 
@@ -31,7 +32,7 @@ export type Question = {
   answer: string;
   hint: string;
   notes: string;
-  /** Clues (من اللاعب؟) or career stages (مسيرة لاعب), in order. */
+  /** Clues (من اللاعب؟), career stages (مسيرة لاعب) or توب 10's ten answers (rank 1 first), in order. */
   items?: string[];
   /** An uploaded image or audio clip (its media id). */
   media?: string | null;
@@ -43,10 +44,10 @@ export type Question = {
 export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[] };
 
 /** Game states, keyed by game. Games not built yet have no entry. */
-export type GameStates = { sinJeem: SinJeemState; football: FootballState; letters: LettersState };
+export type GameStates = { sinJeem: SinJeemState; football: FootballState; letters: LettersState; top10: Top10State };
 export type BuiltGameId = keyof GameStates;
-export type GameActions = { sinJeem: SinJeemAction; football: FootballAction; letters: LettersAction };
-export type GamePublics = { sinJeem: SinJeemPublic; football: FootballPublic; letters: LettersPublic };
+export type GameActions = { sinJeem: SinJeemAction; football: FootballAction; letters: LettersAction; top10: Top10Action };
+export type GamePublics = { sinJeem: SinJeemPublic; football: FootballPublic; letters: LettersPublic; top10: Top10Public };
 
 export type ChallengeSession = {
   code: string;
