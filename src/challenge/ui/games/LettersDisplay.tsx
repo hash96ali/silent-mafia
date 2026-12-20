@@ -121,27 +121,14 @@ function PickerBar({ view, s }: { view: PublicView; s: LettersPublic }) {
 }
 
 function QuestionSide({ view, s }: { view: PublicView; s: LettersPublic }) {
-  const letter = s.cell !== null ? s.cells[s.cell]?.letter : "";
   const winner = s.stage === "board-done" && s.boardWinner !== null ? s.boardWinner : null;
   if (winner !== null) return <BoardWon view={view} s={s} team={winner} />;
-  const owner = s.cell !== null ? s.cells[s.cell]?.owner : null;
+  // The picked letter already glows on the board, so this side only carries the question once it's shown.
+  if (!s.question) return null;
   return (
-    <div key={s.cell ?? "none"} className="lt-in flex min-w-0 flex-col items-center gap-[2.4vh] text-center">
-      <svg viewBox="0 0 100 100" className="size-[15vh] overflow-visible" style={{ filter: `drop-shadow(0 0 2vh ${owner != null ? view.teams[owner].color : NEON.glow})` }}>
-        <polygon points="50,2 93,26 93,74 50,98 7,74 7,26" fill={owner != null ? view.teams[owner].color : "#2a1745"} stroke={owner != null ? "#fff" : NEON.pick[0]} strokeWidth="4" />
-        <text x="50" y="55" textAnchor="middle" dominantBaseline="middle" fontSize="58" fontWeight="900" fill={owner != null ? "#fff" : NEON.pick[0]} style={{ fontFamily: "inherit" }}>
-          {letter}
-        </text>
-      </svg>
-
-      {s.question ? (
-        <p key={s.question} className="tv-rise w-full rounded-[1.4vw] px-[1.8vw] py-[2.2vh] text-[2.1vw] leading-snug font-black" style={glass("#d946ef")}>
-          {s.question}
-        </p>
-      ) : (
-        <p className="tv-pulse text-[2vw] font-bold text-white/60">استعدوا للسؤال…</p>
-      )}
-    </div>
+    <p key={s.question} className="tv-rise w-full rounded-[1.4vw] px-[1.8vw] py-[2.2vh] text-center text-[2.1vw] leading-snug font-black" style={glass("#d946ef")}>
+      {s.question}
+    </p>
   );
 }
 
