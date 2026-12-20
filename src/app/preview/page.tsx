@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PreviewApp } from "./PreviewApp";
 
-export const metadata: Metadata = { title: "معاينة الشاشتين · فعاليات استراحة التحدي" };
+export const metadata: Metadata = { title: "معاينة الشاشتين · التحدي Arena" };
 
 /** Both screens stacked, for checking a design: /preview?code=ABCD&game=football */
 export default async function PreviewPage({ searchParams }: { searchParams: Promise<{ code?: string; game?: string }> }) {

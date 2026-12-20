@@ -1,6 +1,6 @@
 # Challenge games: plan (Phase 1)
 
-The five live team games for فعاليات استراحة التحدي: Football Information (8 subcategories), Letters, Sin Jeem, Top 10 and Possession. They go next to Mafia on the home page.
+The five live team games for التحدي Arena: Football Information (8 subcategories), Letters, Sin Jeem, Top 10 and Possession. They go next to Mafia on the home page.
 
 ## Decisions (approved 2026-12-19)
 

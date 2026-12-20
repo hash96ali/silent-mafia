@@ -47,7 +47,7 @@ function Waiting({ view }: { view: PublicView }) {
   useEffect(() => setOrigin(window.location.origin), []);
   return (
     <div className="flex h-full flex-col items-center justify-center gap-[4vh] text-center">
-      <h1 className="tv-rise text-[6vw] leading-tight font-black">فعاليات استراحة التحدي</h1>
+      <h1 className="tv-rise text-[6vw] leading-tight font-black">التحدي Arena</h1>
       <div className="tv-rise flex items-center gap-[4vw] text-[3vw] font-black" style={{ animationDelay: "0.15s" }}>
         <span style={{ color: view.teams[0].color, textShadow: `0 0 30px ${view.teams[0].color}` }}>{view.teams[0].name}</span>
         <span className="text-[2vw] text-neutral-500">ضد</span>

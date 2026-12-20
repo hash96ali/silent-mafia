@@ -84,7 +84,7 @@ Reconnection: the seat token is kept in `localStorage`. A refreshed or re-woken 
 
 Limits: a single server instance; restarting it ends all games.
 
-## Challenge games (فعاليات استراحة التحدي)
+## Challenge games (التحدي Arena)
 
 Two-team games for a host and a TV, next to Mafia on the home page. Plan, decisions and open rule questions: [docs/challenge-games-plan.md](docs/challenge-games-plan.md).
 

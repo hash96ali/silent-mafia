@@ -86,7 +86,7 @@ export function Menu({ theme, className = "" }: { theme: MenuTheme; className?: 
       <div className="flex w-full max-w-md flex-col gap-6 lg:max-w-none lg:gap-[5vh]">
         <header className="text-center">
           <h1 className="text-4xl leading-tight font-black lg:text-[4.6vw]" style={theme.title}>
-            فعاليات استراحة التحدي
+            التحدي Arena
           </h1>
           <p className="mt-2 text-sm lg:mt-[1vh] lg:text-[1.5vw]" style={{ color: theme.subtitle }}>
             اختر اللعبة اللي تبون تلعبونها

@@ -9,7 +9,7 @@ export default function DisplayEntry() {
   const [code, setCode] = useState("");
   return (
     <main className="tv-bg flex min-h-dvh flex-col items-center justify-center gap-8 p-8 text-center">
-      <h1 className="text-[5vw] font-black text-white">فعاليات استراحة التحدي</h1>
+      <h1 className="text-[5vw] font-black text-white">التحدي Arena</h1>
       <form
         className="flex flex-col items-center gap-4"
         onSubmit={(e) => {

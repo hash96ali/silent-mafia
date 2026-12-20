@@ -51,7 +51,7 @@ export function HostApp() {
     return (
       <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[#07070c] p-6 text-center">
         <h1 className="text-4xl font-black text-white">لوحة المقدّم</h1>
-        <p className="text-neutral-400">ابدأ جلسة جديدة لفعاليات استراحة التحدي.</p>
+        <p className="text-neutral-400">ابدأ جلسة جديدة في التحدي Arena.</p>
         <form onSubmit={create} className="flex w-full max-w-xs flex-col gap-3">
           {needsPassword && (
             <input

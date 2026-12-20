@@ -5,8 +5,8 @@ import "./globals.css";
 const cairo = Cairo({ subsets: ["arabic", "latin"], weight: ["400", "600", "700", "900"], variable: "--font-cairo" });
 
 export const metadata: Metadata = {
-  title: "فعاليات استراحة التحدي",
-  description: "ألعاب استراحة التحدي، كل واحد يلعب من جواله.",
+  title: "التحدي Arena",
+  description: "ألعاب التحدي Arena، كل واحد يلعب من جواله.",
 };
 
 export const viewport: Viewport = {
