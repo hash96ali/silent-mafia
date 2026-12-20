@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Gavel, Landmark, Lock, Mic, Pause } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { FootballPublic, FootballSubPublic } from "../../features/football/public";
 import { SUB_NAMES } from "../../features/football/types";
 import type { PublicView, TeamIndex, Timer } from "../../shared/types";
@@ -744,14 +744,16 @@ function Marquee({ children, className = "" }: { children: ReactNode; className?
 /**
  * Final results, directed like a show's closing segment: the 90+ sign lights up, the scoreboard
  * wall fills one round type at a time while both totals tick up, then the loser's column dims
- * and the winner's total lights up in its color.
+ * and the winner's total lights up in its color. Then the board steps back and the winner's
+ * name travels from its column to the centre of the screen.
  */
 function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   const played = s.selected.map((x) => x.id).filter((id) => s.completed.includes(id) || s.bySub[id]);
   const START = 1100;
   const STEP = 520;
   const finaleAt = START + played.length * STEP + 500;
-  const t = useElapsed(finaleAt + 200);
+  const centerAt = finaleAt + 1500;
+  const t = useElapsed(centerAt + 200);
   const shown = played.filter((_, i) => t >= START + i * STEP).length;
   const finale = t >= finaleAt;
   const running: [number, number] = [0, 0];
@@ -769,13 +771,35 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   // A full game has 8 rows; keep them shorter so the wall fits a 16:9 screen.
   const tight = played.length > 5;
 
+  // The closing shot: the winner's name moves from its column to the centre (not on a draw).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const nameRefs = [useRef<HTMLParagraphElement>(null), useRef<HTMLParagraphElement>(null)];
+  const centered = w !== null && t >= centerAt;
+  const [fly, setFly] = useState<{ x: number; y: number; w: number; h: number; dx: number; dy: number } | null>(null);
+  const [landed, setLanded] = useState(false);
+  useLayoutEffect(() => {
+    if (!centered || fly || w === null) return;
+    const root = rootRef.current?.getBoundingClientRect();
+    const name = nameRefs[w].current?.getBoundingClientRect();
+    if (!root || !name) return;
+    const x = name.left - root.left;
+    const y = name.top - root.top;
+    setFly({ x, y, w: name.width, h: name.height, dx: root.width / 2 - (x + name.width / 2), dy: root.height * 0.46 - (y + name.height / 2) });
+  }, [centered, fly, w, nameRefs]);
+  useEffect(() => {
+    if (!fly) return;
+    const id = setTimeout(() => setLanded(true), 40);
+    return () => clearTimeout(id);
+  }, [fly]);
+
   const head = (team: TeamIndex) => {
     const c = view.teams[team].color;
     return (
       <div className="relative transition-all duration-700" style={{ opacity: dim(team) ? 0.4 : 1, filter: dim(team) ? "grayscale(0.8)" : "none" }}>
         <p
+          ref={nameRefs[team]}
           className={`relative flex ${tight ? "h-[8vh] text-[3vw]" : "h-[10vh] text-[3.4vw]"} items-center justify-center leading-none font-black transition-all duration-700`}
-          style={{ color: c, textShadow: "0 0.4vh 1.5vh rgb(0 0 0 / 0.5)" }}
+          style={{ color: c, textShadow: "0 0.4vh 1.5vh rgb(0 0 0 / 0.5)", visibility: fly && w === team ? "hidden" : "visible" }}
         >
           {view.teams[team].name}
         </p>
@@ -804,7 +828,7 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   };
 
   return (
-    <div className="relative flex h-full flex-col items-center overflow-hidden pt-[4vh] pb-[4vh] text-center" style={{ background: "radial-gradient(70% 55% at 50% 0%, #1b2f7a, transparent 70%), linear-gradient(180deg, #081236, #030716)" }}>
+    <div ref={rootRef} className="relative flex h-full flex-col items-center overflow-hidden pt-[4vh] pb-[4vh] text-center" style={{ background: "radial-gradient(70% 55% at 50% 0%, #1b2f7a, transparent 70%), linear-gradient(180deg, #081236, #030716)" }}>
       <div className="sb-beam" style={{ right: "6vw", ["--from" as string]: "20deg", ["--to" as string]: "6deg" }} />
       <div className="sb-beam" style={{ left: "6vw", ["--from" as string]: "-20deg", ["--to" as string]: "-6deg", animationDelay: "-3s" }} />
 
@@ -818,7 +842,10 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
       </Marquee>
 
       {/* the scoreboard wall */}
-      <div className="flex w-full flex-1 items-center justify-center">
+      <div
+        className="flex w-full flex-1 items-center justify-center"
+        style={{ transition: "opacity 0.9s ease, filter 0.9s ease, transform 1.1s cubic-bezier(0.7, 0, 0.2, 1)", opacity: landed ? 0.12 : 1, filter: landed ? "blur(0.4vw)" : "none", transform: landed ? "scale(0.92) translateY(4vh)" : "none" }}
+      >
       <div className={`gs-in relative z-10 ${tight ? "mt-[2vh]" : "mt-[3vh]"} flex flex-col gap-[0.9vh] rounded-[1vw] px-[1.6vw] pt-[2.4vh] pb-[1.8vh]`} style={{ animationDelay: "0.5s", background: "linear-gradient(180deg, rgb(13 31 82 / 0.85), rgb(4 10 31 / 0.92))", boxShadow: `inset 0 0 0 0.25vh ${GOLD}66, 0 3vh 8vh -2vh rgb(0 0 0 / 0.9)` }}>
         <div className={cols}>
           {head(0)}
@@ -876,6 +903,39 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
         </div>
       </div>
       </div>
+
+      {/* the winner, centre stage */}
+      {fly && w !== null && (
+        <>
+          <p
+            className={`pointer-events-none absolute z-30 flex items-center justify-center leading-none font-black whitespace-nowrap ${tight ? "text-[3vw]" : "text-[3.4vw]"}`}
+            style={{
+              left: fly.x,
+              top: fly.y,
+              width: fly.w,
+              height: fly.h,
+              color: view.teams[w].color,
+              textShadow: "0 0.6vh 2vh rgb(0 0 0 / 0.6)",
+              transition: "transform 1.1s cubic-bezier(0.7, 0, 0.2, 1)",
+              transform: landed ? `translate(${fly.dx}px, ${fly.dy}px) scale(${tight ? 3 : 2.7})` : "none",
+            }}
+          >
+            {view.teams[w].name}
+          </p>
+          {landed && (
+            <div className="pointer-events-none absolute inset-x-0 z-30 flex flex-col items-center" style={{ top: "46%" }}>
+              <div dir="ltr" className="flex w-full items-center justify-center" style={{ height: 0 }}>
+                {[0, 1].map((k) => (
+                  <span key={k} className="cs-line h-[0.5vh] w-[24vw] rounded-full" style={{ background: `linear-gradient(${k === 0 ? 90 : 270}deg, transparent, ${view.teams[w].color})`, transformOrigin: k === 0 ? "right" : "left", margin: k === 0 ? "0 22vw 0 0" : "0 0 0 22vw" }} />
+                ))}
+              </div>
+              <p className="cs-up mt-[12vh] rounded-[0.6vw] px-[2vw] py-[0.8vh] text-[2.6vw] leading-none font-black text-[#0a1840] tabular-nums" style={{ background: view.teams[w].color }}>
+                {s.scores[w]} {s.scores[w] === 1 ? "نقطة" : s.scores[w] === 2 ? "نقطتين" : s.scores[w] <= 10 ? "نقاط" : "نقطة"}
+              </p>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
