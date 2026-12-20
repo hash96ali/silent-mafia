@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ArrowUpDown, Check, Pause, Trophy, X } from "lucide-react";
+import { Check, Pause, Trophy, X } from "lucide-react";
 import type { LettersPublic } from "../../features/letters/types";
 import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
@@ -73,7 +73,6 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
 function TeamScore({ view, s, team }: { view: PublicView; s: LettersPublic; team: TeamIndex }) {
   const color = view.teams[team].color;
   const answering = s.responder?.team === team && s.stage === "answering";
-  const Arrow = team === s.vertical ? ArrowUpDown : ArrowLeftRight;
   return (
     <div
       className={`flex items-center justify-between gap-[1.4vw] rounded-[1.6vw] border-[0.25vw] px-[2vw] py-[1.4vh] transition-all ${team === 1 ? "flex-row-reverse" : ""}`}
@@ -85,11 +84,8 @@ function TeamScore({ view, s, team }: { view: PublicView; s: LettersPublic; team
       }}
     >
       <div className={`min-w-0 ${team === 1 ? "text-end" : ""}`}>
-        <p className="truncate text-[2.3vw] leading-tight font-black" style={{ color, textShadow: `0 0 2vh ${color}88` }}>
+        <p className="truncate text-[2.8vw] leading-tight font-black" style={{ color, textShadow: `0 0 2vh ${color}88` }}>
           {view.teams[team].name}
-        </p>
-        <p className={`flex items-center gap-[0.5vw] text-[1.1vw] font-bold text-white/65 ${team === 1 ? "justify-end" : ""}`}>
-          <Arrow className="size-[1.3vw]" strokeWidth={3} /> {team === s.vertical ? "من فوق لتحت" : "من اليمين لليسار"}
         </p>
       </div>
       <span
