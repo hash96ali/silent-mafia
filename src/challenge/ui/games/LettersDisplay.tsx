@@ -39,8 +39,9 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
             <TeamScore view={view} s={s} team={1} />
           </header>
 
-          <section className={`grid flex-1 items-center gap-[3vw] px-[3vw] pb-[3vh] ${side ? "grid-cols-[1fr_auto]" : "grid-cols-1"}`}>
-            {side && <SidePanel view={view} s={s} now={now} showTimer={showTimer} />}
+          {/* The board stays in the middle: the letter and question to its right, the play's status to its left. */}
+          <section className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-[2vw] px-[2vw] pb-[3vh]">
+            <div className="flex min-w-0 justify-center">{side && <QuestionSide view={view} s={s} />}</div>
             <div className="relative flex flex-col items-center gap-[1.6vh]">
               {/* Light pooling on the floor under the board. */}
               <div className="pointer-events-none absolute bottom-[2vh] left-1/2 h-[16vh] w-[90%] -translate-x-1/2 rounded-[50%] bg-[#a855f7]/30 blur-[5vh]" aria-hidden />
@@ -53,7 +54,7 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
                 animated
                 className="relative block transition-all duration-700"
                 style={{
-                  height: side ? "76vh" : "69vh",
+                  height: "69vh",
                   aspectRatio: `${BOARD_W} / ${BOARD_H}`,
                   // Tipped back a little, like a lit stage floor.
                   transform: "perspective(1800px) rotateX(14deg)",
@@ -63,6 +64,7 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
               />
               {s.stage === "pick" && <PickerBar view={view} s={s} />}
             </div>
+            <div className="flex min-w-0 justify-center">{side && <StatusSide view={view} s={s} now={now} showTimer={showTimer} />}</div>
           </section>
         </div>
       )}
@@ -118,38 +120,49 @@ function PickerBar({ view, s }: { view: PublicView; s: LettersPublic }) {
   );
 }
 
-function SidePanel({ view, s, now, showTimer }: { view: PublicView; s: LettersPublic; now: number; showTimer: boolean }) {
+function QuestionSide({ view, s }: { view: PublicView; s: LettersPublic }) {
   const letter = s.cell !== null ? s.cells[s.cell]?.letter : "";
   const winner = s.stage === "board-done" && s.boardWinner !== null ? s.boardWinner : null;
   if (winner !== null) return <BoardWon view={view} s={s} team={winner} />;
   const owner = s.cell !== null ? s.cells[s.cell]?.owner : null;
   return (
     <div key={s.cell ?? "none"} className="lt-in flex min-w-0 flex-col items-center gap-[2.4vh] text-center">
-      <div className="relative">
-        <svg viewBox="0 0 100 100" className="size-[17vh] overflow-visible" style={{ filter: `drop-shadow(0 0 2vh ${owner != null ? view.teams[owner].color : NEON.glow})` }}>
-          <polygon points="50,2 93,26 93,74 50,98 7,74 7,26" fill={owner != null ? view.teams[owner].color : "#2a1745"} stroke={owner != null ? "#fff" : NEON.pick[0]} strokeWidth="4" />
-          <text x="50" y="55" textAnchor="middle" dominantBaseline="middle" fontSize="58" fontWeight="900" fill={owner != null ? "#fff" : NEON.pick[0]} style={{ fontFamily: "inherit" }}>
-            {letter}
-          </text>
-        </svg>
-      </div>
+      <svg viewBox="0 0 100 100" className="size-[15vh] overflow-visible" style={{ filter: `drop-shadow(0 0 2vh ${owner != null ? view.teams[owner].color : NEON.glow})` }}>
+        <polygon points="50,2 93,26 93,74 50,98 7,74 7,26" fill={owner != null ? view.teams[owner].color : "#2a1745"} stroke={owner != null ? "#fff" : NEON.pick[0]} strokeWidth="4" />
+        <text x="50" y="55" textAnchor="middle" dominantBaseline="middle" fontSize="58" fontWeight="900" fill={owner != null ? "#fff" : NEON.pick[0]} style={{ fontFamily: "inherit" }}>
+          {letter}
+        </text>
+      </svg>
 
       {s.question ? (
-        <p key={s.question} className="tv-rise max-w-[50vw] rounded-[1.6vw] px-[2.4vw] py-[2.4vh] text-[2.6vw] leading-snug font-black" style={glass("#d946ef")}>
+        <p key={s.question} className="tv-rise w-full rounded-[1.4vw] px-[1.8vw] py-[2.2vh] text-[2.1vw] leading-snug font-black" style={glass("#d946ef")}>
           {s.question}
         </p>
       ) : (
-        <p className="tv-pulse text-[2.2vw] font-bold text-white/60">استعدوا للسؤال…</p>
+        <p className="tv-pulse text-[2vw] font-bold text-white/60">استعدوا للسؤال…</p>
       )}
+    </div>
+  );
+}
+
+function StatusSide({ view, s, now, showTimer }: { view: PublicView; s: LettersPublic; now: number; showTimer: boolean }) {
+  if (s.stage === "board-done") return null;
+  const letter = s.cell !== null ? s.cells[s.cell]?.letter : "";
+  const owner = s.cell !== null ? s.cells[s.cell]?.owner : null;
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-[2.6vh] text-center">
+      {showTimer && s.stage !== "cell-done" && <Ring sec={secondsLeft(s.timer, now)} total={s.timer.durationMs / 1000} />}
 
       {s.stage === "ready" && s.tried[0] && s.tried[1] && (
-        <p className="tv-rise text-[2.2vw] font-black text-rose-300" style={{ textShadow: "0 0 2vh #fb7185" }}>
-          أخطأ الفريقان · الحرف مستمر
+        <p className="tv-rise text-[2vw] leading-snug font-black text-rose-300" style={{ textShadow: "0 0 2vh #fb7185" }}>
+          أخطأ الفريقان
+          <br />
+          <span className="text-[1.6vw] text-rose-200/80">الحرف مستمر</span>
         </p>
       )}
 
       {s.stage === "buzzing" && (
-        <p className="tv-pulse lt-shimmer bg-clip-text text-[3.2vw] font-black text-transparent" style={NEON_TEXT}>
+        <p className="tv-pulse lt-shimmer bg-clip-text text-[3vw] font-black text-transparent" style={NEON_TEXT}>
           اضغطوا الآن!
         </p>
       )}
@@ -157,28 +170,27 @@ function SidePanel({ view, s, now, showTimer }: { view: PublicView; s: LettersPu
       {s.stage === "answering" && s.responder && (
         <div
           key={`${s.responder.team}-${s.responder.playerName}`}
-          className="tv-pop rounded-[1.6vw] px-[3vw] py-[1.6vh] text-[2.6vw] font-black"
+          className="tv-pop rounded-[1.4vw] px-[2.4vw] py-[1.6vh] font-black"
           style={{ ...glass(view.teams[s.responder.team].color), color: view.teams[s.responder.team].color, textShadow: `0 0 2.4vh ${view.teams[s.responder.team].color}` }}
         >
-          يجاوب: {view.teams[s.responder.team].name}
-          {s.responder.playerName && <span className="text-white/80"> · {s.responder.playerName}</span>}
+          <p className="text-[1.3vw] text-white/60">يجاوب</p>
+          <p className="text-[2.6vw] leading-tight">{view.teams[s.responder.team].name}</p>
+          {s.responder.playerName && <p className="text-[1.6vw] text-white/80">{s.responder.playerName}</p>}
         </div>
       )}
 
       {s.answer && (
-        <div key={s.answer} className="tv-rise rounded-[1.6vw] px-[3vw] py-[1.4vh]" style={glass("#34d399")}>
+        <div key={s.answer} className="tv-rise rounded-[1.4vw] px-[2.4vw] py-[1.4vh]" style={glass("#34d399")}>
           <p className="text-[1.3vw] font-bold text-emerald-300">الإجابة</p>
-          <p className="text-[3vw] leading-tight font-black">{s.answer}</p>
+          <p className="text-[2.6vw] leading-tight font-black">{s.answer}</p>
         </div>
       )}
 
       {s.stage === "cell-done" && (
-        <p className="tv-rise text-[2.2vw] font-black" style={{ color: owner != null ? view.teams[owner].color : "#c4b5fd", textShadow: `0 0 2vh ${owner != null ? view.teams[owner].color : "#a855f7"}` }}>
+        <p className="tv-rise text-[2vw] font-black" style={{ color: owner != null ? view.teams[owner].color : "#c4b5fd", textShadow: `0 0 2vh ${owner != null ? view.teams[owner].color : "#a855f7"}` }}>
           {owner != null ? `«${letter}» صار لـ ${view.teams[owner].name}` : `«${letter}» تبقى فاضية`}
         </p>
       )}
-
-      {showTimer && s.stage !== "cell-done" && <Ring sec={secondsLeft(s.timer, now)} total={s.timer.durationMs / 1000} />}
     </div>
   );
 }
@@ -198,7 +210,7 @@ function BoardWon({ view, s, team }: { view: PublicView; s: LettersPublic; team:
       <p className="text-[2vw] font-bold text-white/70">
         وصّل {s.vertical === team ? "من فوق لتحت" : "من اليمين لليسار"}!
       </p>
-      <h2 className="tv-rise text-[4.6vw] leading-tight font-black" style={{ color, textShadow: `0 0 4vh ${color}` }}>
+      <h2 className="tv-rise text-[3.8vw] leading-tight font-black" style={{ color, textShadow: `0 0 4vh ${color}` }}>
         {view.teams[team].name}
       </h2>
       <p className="tv-rise rounded-full px-[2.4vw] py-[0.8vh] text-[2vw] font-black text-white" style={{ ...glass(color), animationDelay: "0.2s" }}>
