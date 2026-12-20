@@ -263,35 +263,53 @@ body {
   100% { transform: scale(1.5); opacity: 0; }
 }
 
-/* معلومات كورة final results: a game-show reveal.
-   0s podiums rise, 0.6s scores count, 2.1s the winner is lit, 2.4s the points board flips in. */
+/* 90+ final results, directed as a show's closing segment:
+   lights up on the 90+ sign, the scoreboard wall builds row by row while the totals tick,
+   then the winner's column is lit and stamped البطل. */
 .gs-bulbs {
   background: radial-gradient(circle, #fffbe6 0 0.18vw, #fbbf24 0.32vw, rgb(251 191 36 / 0.25) 0.45vw, transparent 0.6vw) 0 0 / 1.8vw 1.8vw;
   animation: gs-blink 0.9s steps(1) infinite;
 }
 .gs-bulbs-b { background-position: 0.9vw 0.9vw; animation-delay: 0.45s; }
 @keyframes gs-blink { 0% { opacity: 1; } 50% { opacity: 0.2; } }
-.gs-rays {
-  background: repeating-conic-gradient(from 0deg, rgb(251 191 36 / 0.55) 0 7deg, transparent 7deg 20deg);
-  -webkit-mask: radial-gradient(circle, #000 15%, transparent 68%);
-  mask: radial-gradient(circle, #000 15%, transparent 68%);
-  animation: gs-spin 18s linear infinite, gs-show 0.8s ease-out 2.1s both;
-}
-@keyframes gs-spin { to { transform: rotate(360deg); } }
-@keyframes gs-show { from { opacity: 0; } to { opacity: 1; } }
-.gs-spot { animation: gs-show 0.5s ease-out 2.1s both; }
-.gs-rise { animation: gs-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes gs-rise { from { opacity: 0; transform: translateY(30vh); } to { opacity: 1; transform: none; } }
 .gs-in { animation: gs-in 0.6s ease-out both; }
 @keyframes gs-in { from { opacity: 0; transform: translateY(-3vh); } to { opacity: 1; transform: none; } }
-.gs-reveal { animation: gs-reveal 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) 2.1s both; }
-@keyframes gs-reveal { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
-.gs-win { animation: gs-win 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) 2.1s both; }
-@keyframes gs-win { to { transform: translateY(-2vh) scale(1.06); } }
-.gs-lose { animation: gs-lose 0.8s ease-out 2.1s both; }
-@keyframes gs-lose { to { opacity: 0.4; filter: grayscale(0.8) brightness(0.7); transform: scale(0.92); } }
-.gs-flip { animation: gs-flip 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) both; transform-origin: 50% 0; }
-@keyframes gs-flip { from { opacity: 0; transform: perspective(60vw) rotateX(-95deg); } to { opacity: 1; transform: none; } }
+.sb-beam {
+  position: absolute;
+  top: -20vh;
+  width: 30vw;
+  height: 140vh;
+  background: linear-gradient(180deg, rgb(170 195 255 / 0.2), transparent 75%);
+  filter: blur(18px);
+  transform-origin: 50% 0;
+  animation: sb-sweep-beam 6s ease-in-out infinite alternate;
+}
+@keyframes sb-sweep-beam { from { transform: rotate(var(--from)); } to { transform: rotate(var(--to)); } }
+.sb-rays {
+  background: repeating-conic-gradient(from 0deg, rgb(251 191 36 / 0.5) 0 7deg, transparent 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, transparent 66%);
+  mask: radial-gradient(circle, #000 12%, transparent 66%);
+  animation: sb-spin 16s linear infinite, sb-fade 0.8s ease-out both;
+}
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+@keyframes sb-fade { from { opacity: 0; } to { opacity: 1; } }
+.sb-row { position: relative; overflow: hidden; animation: sb-row 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes sb-row { from { opacity: 0; transform: translateX(8vw); } to { opacity: 1; transform: none; } }
+.sb-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  animation: sb-flash 0.8s ease-out both;
+}
+@keyframes sb-flash { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+.sb-tick { animation: sb-tick 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes sb-tick { 0% { transform: scale(1.35); filter: brightness(1.8); } 100% { transform: none; } }
+.sb-stamp { animation: sb-stamp 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes sb-stamp { from { opacity: 0; transform: scale(2.6) rotate(-25deg); } to { opacity: 1; transform: rotate(-8deg); } }
+.sb-glow { animation: sb-glow 1.4s ease-in-out infinite alternate; }
+@keyframes sb-glow { from { filter: brightness(1); } to { filter: brightness(1.25); } }
 @media (prefers-reduced-motion: reduce) {
-  .gs-bulbs, .gs-rays, .gs-spot, .gs-rise, .gs-in, .gs-reveal, .gs-win, .gs-lose, .gs-flip { animation: none; }
+  .gs-bulbs, .gs-in, .sb-beam, .sb-rays, .sb-row, .sb-row::after, .sb-tick, .sb-stamp, .sb-glow { animation: none; }
 }
