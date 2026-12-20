@@ -646,7 +646,7 @@ export function reduceFootball(s: FootballState, a: FootballAction, ctx: Footbal
       if (s.status !== "setup") return fail("اللعبة بدأت بالفعل.");
       if (!s.selected.length) return fail("اختر فئة واحدة على الأقل.");
       if (s.lineup[0].length !== 2 || s.lineup[1].length !== 2) return fail("كل فريق يحتاج لاعبين اثنين.");
-      return { ok: true, state: { ...s, status: "playing", history: [{ at: now, round: 0, text: "بدأت معلومات كورة" }] } };
+      return { ok: true, state: { ...s, status: "playing", history: [{ at: now, round: 0, text: "بدأت \u206690+\u2069" }] } };
     case "pause":
       if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
       return { ok: true, state: { ...s, status: "paused" } };
@@ -655,7 +655,7 @@ export function reduceFootball(s: FootballState, a: FootballAction, ctx: Footbal
       return { ok: true, state: { ...s, status: "playing" } };
     case "finish":
       if (s.status !== "playing" && s.status !== "paused") return fail("اللعبة ليست قيد اللعب.");
-      return { ok: true, state: { ...s, status: "finished", current: null, history: [...s.history, { at: now, round: 0, text: "انتهت معلومات كورة" }] } };
+      return { ok: true, state: { ...s, status: "finished", current: null, history: [...s.history, { at: now, round: 0, text: "انتهت \u206690+\u2069" }] } };
     case "open":
       if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
       if (!s.selected.includes(a.sub)) return fail("هذه الفئة غير مختارة.");

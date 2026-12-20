@@ -130,7 +130,7 @@ export type ServerToClient = {
 };
 
 export const GAME_NAMES: Record<GameId, string> = {
-  football: "معلومات كورة",
+  football: "\u206690+\u2069",
   letters: "حروف",
   sinJeem: "سين جيم",
   top10: "توب 10",

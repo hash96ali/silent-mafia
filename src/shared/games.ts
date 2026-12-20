@@ -29,7 +29,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "football",
-    name: "معلومات كورة",
+    name: "\u206690+\u2069", // "90+", isolated so it stays left-to-right in Arabic text (was معلومات كورة)
     tagline: "٨ فئات",
     description: "الهبد، بدون كلام، كلمة السر، المزاد، صوت معلق، بنك، من اللاعب، مسيرة لاعب.",
     players: "فريقان · لاعبان لكل فريق",

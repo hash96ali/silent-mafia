@@ -13,7 +13,7 @@ import { ROYAL, SUB_THEME } from "./footballTheme";
 
 const TEAMS: TeamIndex[] = [0, 1];
 
-/** معلومات كورة on the TV. Everything here comes from the public view, so it holds no secrets. */
+/** 90+ (football quiz) on the TV. Everything here comes from the public view, so it holds no secrets. */
 export function FootballDisplay({ view, state: s, offset }: { view: PublicView; state: FootballPublic; offset: number }) {
   const now = useNow(true, offset, 250);
   const flash = s.lastAward && now - s.lastAward.at < 1800 ? s.lastAward : null;
@@ -80,7 +80,7 @@ function ScoreBug({ view, s, cur }: { view: PublicView; s: FootballPublic; cur: 
     <header className="flex items-stretch justify-center px-[3vw] pt-[3vh]">
       <TeamSide view={view} s={s} team={0} active={active === 0} />
       <div className="relative z-10 -mx-[1vw] flex min-w-[24vw] flex-col items-center justify-center px-[3vw] py-[1.2vh] text-center" style={{ background: `linear-gradient(180deg, ${ROYAL}, #1a44c4)`, clipPath: "polygon(6% 0, 94% 0, 100% 100%, 0 100%)" }}>
-        <p className="text-[1vw] font-bold tracking-[0.2em] text-blue-100/90">معلومات كورة</p>
+        <p className="text-[1vw] font-bold tracking-[0.2em] text-blue-100/90"><bdi dir="ltr">90+</bdi></p>
         <p className="flex items-center gap-[0.6vw] text-[2.2vw] leading-tight font-black">
           {Icon && <Icon className="size-[2vw]" />}
           {cur ? SUB_NAMES[cur.id] : s.status === "setup" ? "قبل البداية" : "استراحة"}
@@ -122,7 +122,7 @@ function Intro({ s }: { s: FootballPublic }) {
     <>
       <div className="tv-rise relative px-[5vw] py-[2vh]">
         <div className="absolute inset-0 -skew-x-12" style={{ background: `linear-gradient(90deg, transparent, ${ROYAL} 15%, #1a44c4 85%, transparent)` }} />
-        <h1 className="relative text-[6vw] leading-tight font-black">معلومات كورة</h1>
+        <h1 className="relative text-[6vw] leading-tight font-black"><bdi dir="ltr">90+</bdi></h1>
       </div>
       <p className="text-[1.6vw] font-bold text-blue-200">{s.selected.length} فقرات الليلة</p>
       <SubGrid ids={s.selected.map((x) => x.id)} done={[]} />
@@ -798,7 +798,7 @@ function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
 
       <Marquee className="gs-in z-10">
         <p className="px-[3vw] py-[1.4vh] text-[2.2vw] leading-none font-black text-white">
-          <span style={{ color: GOLD }}>معلومات كورة</span> · النتيجة النهائية
+          <span style={{ color: GOLD }}><bdi dir="ltr">90+</bdi></span> · النتيجة النهائية
         </p>
       </Marquee>
 

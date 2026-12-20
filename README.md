@@ -93,6 +93,6 @@ Two-team games for a host and a TV, next to Mafia on the home page. Plan, decisi
 - `/buzz/<code>` is a player's phone buzzer: pick your name once, then one big button.
 - Online (Render) or on the host's laptop (open its Wi-Fi address on the TV and phones). Sessions and the question bank are saved to Postgres when `DATABASE_URL` is set, otherwise to `data/` (override with `CHALLENGE_DATA_DIR`), so a refresh, restart or sleep keeps the game.
 
-Built so far: سين جيم. Coming next: معلومات كورة (8 subcategories), حروف, توب 10, الاستحواذ.
+Built so far: سين جيم. Coming next: 90+ (football quiz, was معلومات كورة; 8 subcategories), حروف, توب 10, الاستحواذ.
 
 Code lives in `src/challenge/`: `features/<game>/` holds each game's pure rules and public view, `server/` the sessions, saving and sockets (`/challenge` Socket.io namespace), `ui/` the host, display and buzzer screens.

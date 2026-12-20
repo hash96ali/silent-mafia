@@ -113,7 +113,7 @@ export function FootballHost({
               className="text-3xl leading-tight font-black"
               style={{ color: L.title }}
             >
-              معلومات كورة
+              <bdi dir="ltr">90+</bdi>
             </h2>
             <p className="text-sm" style={{ color: "#dbe6ff" }}>
               {
@@ -157,7 +157,7 @@ export function FootballHost({
             )}
             {live && (
               <ConfirmBtn
-                ask="إنهاء معلومات كورة الآن وإعلان النتيجة؟"
+                ask="إنهاء \u206690+\u2069 الآن وإعلان النتيجة؟"
                 onConfirm={() => go({ type: "finish" })}
               >
                 <Flag className="size-4" /> إنهاء
@@ -165,7 +165,7 @@ export function FootballHost({
             )}
             {s.status !== "setup" && (
               <ConfirmBtn
-                ask="إعادة ضبط معلومات كورة؟ تُمسح النقاط والجولات لهذه اللعبة فقط."
+                ask="إعادة ضبط \u206690+\u2069؟ تُمسح النقاط والجولات لهذه اللعبة فقط."
                 onConfirm={() => run({ type: "game:reset", game: "football" })}
               >
                 <RotateCcw className="size-4" /> إعادة ضبط
@@ -629,7 +629,7 @@ function Finished({ view, s }: { view: HostView; s: FootballState }) {
   const by = s.bySub ?? {};
   const played = s.selected.filter((id) => s.completed.includes(id) || by[id]);
   return (
-    <Card title="انتهت معلومات كورة">
+    <Card title="انتهت \u206690+\u2069">
       <div className="flex items-center justify-center gap-3">
         {TEAMS.map((t, i) => (
           <span key={t} className="contents">
@@ -1963,7 +1963,7 @@ function Bank({ view, s, go, offset }: Ctx) {
         ))}
       </div>
       <p className="text-xs text-neutral-500">
-        رصيد البنك يحدد الفائز بالبنك فقط. الفائز ياخذ 3 نقاط في معلومات كورة،
+        رصيد البنك يحدد الفائز بالبنك فقط. الفائز ياخذ 3 نقاط في <bdi dir="ltr">90+</bdi>،
         والتعادل 3 لكل فريق.
       </p>
       {untouched && (
