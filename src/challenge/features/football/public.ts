@@ -27,6 +27,8 @@ export type FootballPublic = {
   /** The current round type's rules are showing. */
   briefing: boolean;
   lastAward: FootballState["lastAward"];
+  /** Points per round type; shown on the final results. */
+  bySub: Partial<Record<SubId, [number, number]>>;
 };
 
 export function footballPublic(s: FootballState, players: Player[]): FootballPublic {
@@ -40,6 +42,7 @@ export function footballPublic(s: FootballState, players: Player[]): FootballPub
     current: s.current ? subPublic(s, s.current, name) : null,
     briefing: !!s.briefing && !!s.current,
     lastAward: s.lastAward,
+    bySub: s.bySub ?? {},
   };
 }
 

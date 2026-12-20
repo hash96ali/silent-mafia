@@ -100,7 +100,7 @@ export function initSubs(): SubStates {
 }
 
 export function initFootball(): FootballState {
-  return { status: "setup", lineup: [[], []], selected: [...SUB_IDS], current: null, completed: [], scores: [0, 0], history: [], lastAward: null, subs: initSubs() };
+  return { status: "setup", lineup: [[], []], selected: [...SUB_IDS], current: null, completed: [], scores: [0, 0], history: [], lastAward: null, bySub: {}, subs: initSubs() };
 }
 
 /** Rounds (or turns) a subcategory is set to play. */
@@ -680,6 +680,8 @@ export function reduceFootball(s: FootballState, a: FootballAction, ctx: Footbal
       if (res.award && (res.award[0] || res.award[1])) {
         next.scores = [s.scores[0] + res.award[0], s.scores[1] + res.award[1]];
         next.lastAward = { at: now, award: res.award };
+        const had = s.bySub?.[a.sub] ?? [0, 0];
+        next.bySub = { ...s.bySub, [a.sub]: [had[0] + res.award[0], had[1] + res.award[1]] };
       }
       if (res.log) next.history = [...next.history, { at: now, round: roundOf(subs, a.sub), text: res.log }];
       if (res.state.done) {

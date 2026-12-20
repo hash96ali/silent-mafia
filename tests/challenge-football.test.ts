@@ -111,6 +111,8 @@ describe("الهبد", () => {
       s = run(s, sub("habd", { type: "next-round" }));
     }
     expect(s.scores).toEqual([2, 0]);
+    expect(s.bySub).toEqual({ habd: [2, 0] });
+    expect(footballPublic(s, players).bySub).toEqual({ habd: [2, 0] });
     expect(s.current).toBeNull();
     expect(s.completed).toEqual(["habd"]);
     expect(refuse(s, { type: "open", sub: "habd" })).toContain("انلعبت");

@@ -255,6 +255,8 @@ export type FootballState = {
   scores: [number, number];
   history: HistoryEntry[];
   lastAward: { at: number; award: [number, number] } | null;
+  /** Points won in each round type, for the final results. Missing in games saved before it existed. */
+  bySub?: Partial<Record<SubId, [number, number]>>;
   /** The current round type's rules are on the TV; play waits until the host begins. */
   briefing?: boolean;
   subs: SubStates;

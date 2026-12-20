@@ -626,13 +626,81 @@ function SubPicker({ s, go }: { s: FootballState; go: Go }) {
 function Finished({ view, s }: { view: HostView; s: FootballState }) {
   const w =
     s.scores[0] === s.scores[1] ? null : s.scores[0] > s.scores[1] ? 0 : 1;
+  const by = s.bySub ?? {};
+  const played = s.selected.filter((id) => s.completed.includes(id) || by[id]);
   return (
     <Card title="انتهت معلومات كورة">
-      <p className="text-3xl font-black text-white">
+      <div className="flex items-center justify-center gap-3">
+        {TEAMS.map((t, i) => (
+          <span key={t} className="contents">
+            {i === 1 && <span className="text-2xl text-white/40">–</span>}
+            <span className="flex flex-col items-center gap-1">
+              <span
+                className="text-sm font-black"
+                style={{ color: view.teams[t].color }}
+              >
+                {view.teams[t].name}
+              </span>
+              <span
+                className="flex h-14 min-w-16 items-center justify-center rounded-lg bg-white px-3 text-4xl font-black text-[#0a1840] tabular-nums"
+                style={{
+                  boxShadow:
+                    w === t ? `0 0 24px ${view.teams[t].color}` : "none",
+                }}
+              >
+                {s.scores[t]}
+              </span>
+            </span>
+          </span>
+        ))}
+      </div>
+      <p
+        className="mt-3 text-center text-2xl font-black"
+        style={{ color: w === null ? "#fbbf24" : view.teams[w].color }}
+      >
         {w === null ? "تعادل!" : `الفائز: ${view.teams[w].name}`}
       </p>
-      <p className="mt-1 text-neutral-400">
-        يمكنك إعادة ضبط اللعبة لبدء مباراة جديدة.
+      {played.length > 0 && (
+        <table className="mt-4 w-full text-sm">
+          <thead>
+            <tr className="text-xs text-blue-200/60">
+              <th className="py-1 text-start font-bold">الفقرة</th>
+              {TEAMS.map((t) => (
+                <th key={t} className="py-1 font-bold">
+                  {view.teams[t].name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {played.map((id) => {
+              const p = by[id] ?? [0, 0];
+              const lead = p[0] === p[1] ? null : p[0] > p[1] ? 0 : 1;
+              return (
+                <tr key={id} className="border-t border-white/5">
+                  <td className="py-1.5 font-bold text-white">
+                    {SUB_NAMES[id]}
+                  </td>
+                  {TEAMS.map((t) => (
+                    <td
+                      key={t}
+                      className="py-1.5 text-center font-black tabular-nums"
+                      style={{
+                        color:
+                          lead === t ? view.teams[t].color : "rgb(255 255 255 / 0.5)",
+                      }}
+                    >
+                      {p[t]}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <p className="mt-3 text-center text-xs text-neutral-400">
+        النتيجة ظاهرة على الشاشة. «إعادة ضبط» تبدأ مباراة جديدة.
       </p>
     </Card>
   );

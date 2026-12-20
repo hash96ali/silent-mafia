@@ -714,23 +714,82 @@ function AwardFlash({ view, award }: { view: PublicView; award: [number, number]
 function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   const w = s.scores[0] === s.scores[1] ? null : s.scores[0] > s.scores[1] ? 0 : 1;
   const color = w === null ? "#fbbf24" : view.teams[w].color;
+  const played = s.selected.map((x) => x.id).filter((id) => s.completed.includes(id) || s.bySub[id]);
+  const side = (t: TeamIndex) => {
+    const c = view.teams[t].color;
+    const won = w === t;
+    return (
+      <div
+        className={`tv-rise flex w-[27vw] flex-col items-center gap-[1vh] rounded-[0.6vw] px-[2vw] py-[2.4vh] transition-opacity ${w !== null && !won ? "opacity-55" : ""}`}
+        style={{ animationDelay: t === 0 ? "0.2s" : "0.35s", background: won ? "linear-gradient(180deg, #13296b, #0b1a44)" : "#0b1a44", borderTop: `0.7vh solid ${c}`, boxShadow: won ? `0 0 80px ${c}66, inset 0 0 0 0.3vh ${c}` : "0 30px 60px -30px rgb(0 0 0 / 0.8)" }}
+      >
+        <p className="text-[3vw] leading-tight font-black" style={{ color: c }}>
+          {view.teams[t].name}
+        </p>
+        <p className="text-[1.2vw] text-blue-200/70">{s.lineup[t].join(" · ")}</p>
+      </div>
+    );
+  };
   return (
-    <div className="fb-bg relative flex h-full flex-col items-center justify-center gap-[3vh] text-center">
+    <div className="fb-bg relative flex h-full flex-col items-center justify-center gap-[3.5vh] overflow-hidden px-[4vw] text-center">
       <div className="tv-confetti pointer-events-none absolute inset-0 overflow-hidden">
-        {Array.from({ length: 36 }, (_, i) => (
-          <span key={i} style={{ left: `${(i * 37) % 100}%`, background: [color, "#60a5fa", "#ffffff"][i % 3], animationDuration: `${3 + (i % 5) * 0.6}s`, animationDelay: `${(i % 9) * 0.35}s` }} />
+        {Array.from({ length: 40 }, (_, i) => (
+          <span key={i} style={{ left: `${(i * 37) % 100}%`, background: [color, ROYAL, "#ffffff"][i % 3], animationDuration: `${3 + (i % 5) * 0.6}s`, animationDelay: `${(i % 9) * 0.35}s` }} />
         ))}
       </div>
-      <Trophy className="tv-pop size-[16vh]" style={{ color, filter: `drop-shadow(0 0 30px ${color})` }} />
-      <p className="text-[2.4vw] text-neutral-300">معلومات كورة · النتيجة النهائية</p>
-      <h1 className="tv-rise text-[6vw] font-black" style={{ color }}>
-        {w === null ? "تعادل!" : `الفائز: ${view.teams[w].name}`}
-      </h1>
-      <p className="text-[4vw] font-black tabular-nums" dir="ltr">
-        <span style={{ color: view.teams[0].color }}>{s.scores[0]}</span>
-        <span className="text-neutral-500"> : </span>
-        <span style={{ color: view.teams[1].color }}>{s.scores[1]}</span>
-      </p>
+
+      <div className="tv-rise flex items-stretch overflow-hidden rounded-[0.4vw] text-[1.4vw] font-black">
+        <span className="flex items-center gap-[0.6vw] bg-rose-600 px-[1.4vw] py-[0.7vh]">
+          <span className="size-[0.8vw] rounded-full bg-white" /> صافرة النهاية
+        </span>
+        <span className="flex items-center bg-[#0a1840] px-[1.6vw] text-blue-100">معلومات كورة · النتيجة النهائية</span>
+      </div>
+
+      <div className="flex items-center gap-[2vw]">
+        {side(0)}
+        <div className="fb-zoom flex flex-col items-center gap-[1vh]">
+          <Trophy className="size-[9vh]" style={{ color, filter: `drop-shadow(0 0 24px ${color})` }} />
+          <div className="flex items-center gap-[1vw]">
+            {TEAMS.map((t, i) => (
+              <span key={t} className="contents">
+                {i === 1 && <span className="text-[4vw] font-black text-white/40">–</span>}
+                <span className="flex h-[16vh] min-w-[11vw] items-center justify-center rounded-[0.6vw] bg-white px-[1.5vw] text-[10vh] leading-none font-black text-[#0a1840] tabular-nums" style={{ boxShadow: w === t ? `0 0 50px ${view.teams[t].color}` : "none" }}>
+                  {s.scores[t]}
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+        {side(1)}
+      </div>
+
+      <div className="tv-pop px-[4vw] py-[1.4vh] text-[3.4vw] leading-tight font-black text-[#0a1840]" style={{ animationDelay: "0.6s", background: color, clipPath: "polygon(3% 0, 100% 0, 97% 100%, 0 100%)", boxShadow: `0 0 60px ${color}` }}>
+        {w === null ? "تعادل!" : `${view.teams[w].name} بطل معلومات كورة`}
+      </div>
+
+      {played.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-[0.8vw]">
+          {played.map((id, i) => {
+            const p = s.bySub[id] ?? [0, 0];
+            const lead = p[0] === p[1] ? null : p[0] > p[1] ? 0 : 1;
+            const Icon = SUB_THEME[id].icon;
+            return (
+              <div key={id} className="tv-rise flex w-[10.5vw] flex-col overflow-hidden rounded-[0.5vw]" style={{ animationDelay: `${0.8 + i * 0.08}s`, background: "#0b1a44", borderTop: `0.4vh solid ${lead === null ? "#14254f" : view.teams[lead].color}` }}>
+                <p className="flex items-center justify-center gap-[0.4vw] py-[0.8vh] text-[1vw] font-black text-blue-100">
+                  <Icon className="size-[1vw]" /> {SUB_NAMES[id]}
+                </p>
+                <div className="flex text-[1.8vw] leading-tight font-black tabular-nums">
+                  {TEAMS.map((t) => (
+                    <span key={t} className="flex-1 py-[0.6vh]" style={{ background: lead === t ? view.teams[t].color : "#081433", color: lead === t ? "#0a1840" : p[t] ? view.teams[t].color : "rgb(255 255 255 / 0.25)" }}>
+                      {p[t]}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
