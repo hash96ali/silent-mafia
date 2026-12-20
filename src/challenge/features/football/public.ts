@@ -8,7 +8,7 @@ import type { FootballState, Playback, SubId } from "./types";
  * until the host reveals them, so they never reach the audience's screen.
  */
 export type FootballSubPublic =
-  | { id: "habd"; round: number; total: number; stage: string; question: string | null; estimates: [number | null, number | null] | null; answer: number | null; result: [number, number] | null }
+  | { id: "habd"; round: number; total: number; stage: string; question: string | null; estimates: [number | null, number | null] | null; entered: [boolean, boolean]; answer: number | null; result: [number, number] | null }
   | { id: "acting"; turn: number; total: number; team: TeamIndex; stage: string; numbers: { num: number; used: boolean }[]; number: number | null; name: string | null; timer: Timer; result: TeamIndex | null }
   | { id: "password"; round: number; total: number; stage: string; turnTeam: TeamIndex; turns: number; name: string | null; image: string | null; timer: Timer; result: TeamIndex | null }
   | { id: "auction"; round: number; total: number; stage: string; question: string | null; winner: { team: TeamIndex; bid: number } | null; timer: Timer; result: TeamIndex | null }
@@ -55,6 +55,7 @@ function subPublic(s: FootballState, id: SubId, name: (id: string) => string): F
         stage: h.stage,
         question: h.questionShown ? (h.question?.text ?? null) : null,
         estimates: h.estimatesShown ? h.estimates : null,
+        entered: [h.estimates[0] !== null, h.estimates[1] !== null],
         answer: h.stage === "revealed" ? (h.question?.answer ?? null) : null,
         result: h.result,
       };

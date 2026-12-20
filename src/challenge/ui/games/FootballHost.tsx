@@ -1037,6 +1037,15 @@ function SubPanel(c: Ctx) {
 function Habd({ view, s, go }: Ctx) {
   const h = s.subs.habd;
   const [est, setEst] = useState<[string, string]>(["", ""]);
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  const ready = !h.estimates.includes(null);
+  const step = !h.questionShown ? 1 : !ready ? 2 : !h.estimatesShown ? 3 : 4;
+  const send = (t: TeamIndex) => {
+    const v = Number(est[t].replace(/,/g, ""));
+    if (est[t].trim() === "" || !Number.isFinite(v)) return;
+    go(sub("habd", { type: "estimate", team: t, value: v }));
+    setEst(t === 0 ? ["", est[1]] : [est[0], ""]);
+  };
   return (
     <>
       <RoundHead title="الهبد" round={h.round} total={h.total} />
@@ -1059,83 +1068,128 @@ function Habd({ view, s, go }: Ctx) {
                 }),
               )
             }
-            render={(q) => `${q.text} (${q.answer})`}
+            render={(q) => (
+              <span className="flex items-center gap-3">
+                <span className="flex-1">{q.text}</span>
+                <span
+                  className="rounded-md bg-[#2f6bff]/20 px-2 py-0.5 text-xs font-black text-blue-100 tabular-nums"
+                  dir="ltr"
+                >
+                  {Number.isFinite(Number(q.answer))
+                    ? fmt(Number(q.answer))
+                    : q.answer}
+                </span>
+              </span>
+            )}
           />
         </Card>
       )}
       {h.question && (
         <Secret shown={h.questionShown}>
-          <p className="text-xl font-bold text-white">{h.question.text}</p>
-          <p className="mt-2 text-lg text-emerald-300">
-            الجواب: {h.question.answer}
+          <p className="text-xl leading-relaxed font-bold text-white">
+            {h.question.text}
           </p>
-          {!h.questionShown && (
-            <Btn
-              className="mt-3"
-              onClick={() => go(sub("habd", { type: "show-question" }))}
+          <div className="mt-3 flex items-stretch overflow-hidden rounded-lg">
+            <span className="flex items-center bg-[#0a1840] px-3 text-sm font-bold text-blue-200">
+              الجواب
+            </span>
+            <span
+              className="flex-1 bg-[#2f6bff] px-4 py-2 text-2xl font-black text-white tabular-nums"
+              dir="ltr"
             >
-              <Eye className="size-4" /> اعرض السؤال
-            </Btn>
+              {fmt(h.question.answer)}
+            </span>
+          </div>
+          {h.question.notes && (
+            <p className="mt-2 text-xs text-blue-200/60">{h.question.notes}</p>
           )}
         </Secret>
       )}
       {h.stage === "question" && (
-        <Card title="تقديرات الفريقين">
+        <Card title="خطوات الجولة">
+          <ol className="mb-4 grid grid-cols-4 gap-1.5 text-center text-[11px] font-bold">
+            {["اعرض السؤال", "سجّل التقديرات", "اعرض التقديرات", "اكشف الجواب"].map(
+              (x, i) => (
+                <li
+                  key={x}
+                  className={`rounded-md px-1 py-1.5 ${i + 1 < step ? "bg-[#2f6bff]/20 text-blue-100" : i + 1 === step ? "bg-[#2f6bff] text-white" : "bg-black/25 text-neutral-500"}`}
+                >
+                  {i + 1 < step ? <Check className="mx-auto size-3.5" /> : x}
+                </li>
+              ),
+            )}
+          </ol>
+          {!h.questionShown && (
+            <Btn
+              tone="primary"
+              className="mb-4 w-full py-3"
+              onClick={() => go(sub("habd", { type: "show-question" }))}
+            >
+              <Eye className="size-4" /> اعرض السؤال على الشاشة
+            </Btn>
+          )}
           <div className="grid grid-cols-2 gap-3">
-            {TEAMS.map((t) => (
-              <form
-                key={t}
-                className="flex flex-col gap-2"
-                onSubmit={(e) => (
-                  e.preventDefault(),
-                  go(
-                    sub("habd", {
-                      type: "estimate",
-                      team: t,
-                      value: Number(est[t]),
-                    }),
-                  )
-                )}
-              >
-                <span className="flex items-center gap-2 text-sm font-bold">
-                  <TeamDot team={view.teams[t]} /> {view.teams[t].name}
-                  {h.estimates[t] !== null && (
-                    <Check className="size-4 text-emerald-400" />
-                  )}
-                </span>
-                <input
-                  className={field}
-                  inputMode="decimal"
-                  placeholder={
-                    h.estimates[t] === null ? "التقدير" : String(h.estimates[t])
-                  }
-                  value={est[t]}
-                  onChange={(e) =>
-                    setEst(
-                      t === 0
-                        ? [e.target.value, est[1]]
-                        : [est[0], e.target.value],
-                    )
-                  }
-                />
-                <Btn type="submit" disabled={est[t].trim() === ""}>
-                  سجّل
-                </Btn>
-              </form>
-            ))}
+            {TEAMS.map((t) => {
+              const color = view.teams[t].color;
+              const v = h.estimates[t];
+              return (
+                <form
+                  key={t}
+                  className="flex flex-col gap-2 overflow-hidden rounded-xl bg-black/25 pb-3"
+                  style={{ borderTop: `4px solid ${color}` }}
+                  onSubmit={(e) => (e.preventDefault(), send(t))}
+                >
+                  <span className="flex items-center gap-2 px-3 pt-2 text-sm font-black">
+                    <TeamDot team={view.teams[t]} /> {view.teams[t].name}
+                  </span>
+                  <div className="mx-3 flex h-12 items-center justify-center rounded-lg bg-black/30">
+                    {v === null ? (
+                      <span className="text-sm text-neutral-500">ما سجّل</span>
+                    ) : (
+                      <span
+                        className="text-2xl font-black text-white tabular-nums"
+                        dir="ltr"
+                      >
+                        {fmt(v)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex gap-2 px-3">
+                    <input
+                      className={`${field} min-w-0 flex-1 text-center`}
+                      inputMode="decimal"
+                      dir="ltr"
+                      placeholder={v === null ? "التقدير" : "تعديل"}
+                      value={est[t]}
+                      onChange={(e) =>
+                        setEst(
+                          t === 0
+                            ? [e.target.value, est[1]]
+                            : [est[0], e.target.value],
+                        )
+                      }
+                    />
+                    <Btn type="submit" disabled={est[t].trim() === ""}>
+                      سجّل
+                    </Btn>
+                  </div>
+                </form>
+              );
+            })}
           </div>
           <div className="mt-4 flex gap-2">
             <Btn
               className="flex-1"
-              disabled={h.estimates.includes(null) || h.estimatesShown}
+              disabled={!ready || h.estimatesShown}
               onClick={() => go(sub("habd", { type: "show-estimates" }))}
             >
-              <Eye className="size-4" /> اعرض التقديرات
+              <Eye className="size-4" />{" "}
+              {h.estimatesShown ? "التقديرات ظاهرة" : "اعرض التقديرات"}
             </Btn>
             <Btn
               tone="primary"
               className="flex-1"
-              disabled={h.estimates.includes(null)}
+              disabled={!ready}
               onClick={() => go(sub("habd", { type: "reveal-answer" }))}
             >
               اكشف الجواب واحسب
@@ -1143,20 +1197,43 @@ function Habd({ view, s, go }: Ctx) {
           </div>
         </Card>
       )}
-      {h.stage === "revealed" && h.result && (
+      {h.stage === "revealed" && h.result && h.question && (
         <Card title="النتيجة">
-          {h.result[0] + h.result[1] === 0 ? (
-            <ResultLine view={view} team={null} />
-          ) : (
-            TEAMS.filter((t) => h.result![t] > 0).map((t) => (
-              <ResultLine
-                key={t}
-                view={view}
-                team={t}
-                text={`+${h.result![t]} لـ ${view.teams[t].name}${h.result![t] === 2 ? " (بالضبط!)" : ""}`}
-              />
-            ))
-          )}
+          <div className="grid grid-cols-2 gap-3">
+            {TEAMS.map((t) => {
+              const v = h.estimates[t]!;
+              const pts = h.result![t];
+              const color = view.teams[t].color;
+              return (
+                <div
+                  key={t}
+                  className={`flex flex-col items-center gap-1 rounded-xl bg-black/25 px-3 py-3 ${pts ? "" : "opacity-50"}`}
+                  style={{ borderTop: `4px solid ${color}` }}
+                >
+                  <span className="text-sm font-black" style={{ color }}>
+                    {view.teams[t].name}
+                  </span>
+                  <span
+                    className="text-2xl font-black text-white tabular-nums"
+                    dir="ltr"
+                  >
+                    {fmt(v)}
+                  </span>
+                  <span className="text-xs text-blue-200/70">
+                    الفرق{" "}
+                    <span dir="ltr" className="tabular-nums">
+                      {fmt(Math.abs(v - h.question!.answer))}
+                    </span>
+                  </span>
+                  <span
+                    className={`mt-1 rounded-md px-2 py-0.5 text-sm font-black ${pts === 2 ? "bg-amber-400 text-black" : pts === 1 ? "bg-white text-[#0a1840]" : "bg-black/30 text-neutral-400"}`}
+                  >
+                    {pts ? (<>{pts === 2 ? "بالضبط!" : "الأقرب"} <bdi dir="ltr">+{pts}</bdi></>) : "0"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
           <NextBtn
             last={h.round >= h.total}
             onClick={() => go(sub("habd", { type: "next-round" }))}

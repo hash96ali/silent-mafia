@@ -231,21 +231,83 @@ function SubGrid({ ids, done }: { ids: FootballPublic["selected"][number]["id"][
 
 function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballSubPublic; now: number; offset: number }) {
   switch (cur.id) {
-    case "habd":
+    case "habd": {
+      const fmt = (n: number) => n.toLocaleString("en-US");
+      const revealed = cur.answer !== null;
+      const card = (t: TeamIndex) => {
+        const color = view.teams[t].color;
+        const est = cur.estimates?.[t] ?? null;
+        const pts = cur.result?.[t] ?? 0;
+        const won = revealed && pts > 0;
+        return (
+          <div
+            key={t}
+            className={`flex w-[24vw] flex-col overflow-hidden rounded-[0.6vw] transition-opacity duration-500 ${revealed && !won ? "opacity-45" : ""}`}
+            style={{ background: "#0b1a44", boxShadow: won ? `0 0 60px ${color}88, inset 0 0 0 0.35vh ${color}` : "0 30px 60px -30px rgb(0 0 0 / 0.8)" }}
+          >
+            <p className="py-[1vh] text-[1.7vw] font-black text-[#0a1840]" style={{ background: color }}>
+              {view.teams[t].name}
+            </p>
+            <div className="flex h-[17vh] items-center justify-center px-[1vw]">
+              {est !== null ? (
+                <span key={est} className="tv-pop text-[5.4vw] leading-none font-black tabular-nums" dir="ltr">
+                  {fmt(est)}
+                </span>
+              ) : cur.entered[t] ? (
+                <span className="tv-pop flex flex-col items-center gap-[0.8vh] text-blue-100">
+                  <Lock className="size-[5vh]" />
+                  <span className="text-[1.4vw] font-bold">تقديره جاهز</span>
+                </span>
+              ) : (
+                <span className="tv-pulse text-[1.6vw] font-bold text-blue-200/50">{cur.question ? "يفكّر…" : "—"}</span>
+              )}
+            </div>
+            {revealed && est !== null && (
+              <div className="tv-rise flex items-stretch text-[1.3vw] font-black" style={{ animationDelay: "0.3s" }}>
+                <span className="flex flex-1 items-center justify-center gap-[0.5vw] bg-[#081433] py-[0.9vh] text-blue-200/80">
+                  الفرق <span className="tabular-nums text-white" dir="ltr">{fmt(Math.abs(est - cur.answer!))}</span>
+                </span>
+                {won && (
+                  <span className="flex items-center px-[1.2vw] text-[#0a1840]" style={{ background: pts === 2 ? "#fbbf24" : "#fff" }}>
+                    {pts === 2 ? "بالضبط!" : "الأقرب"}&nbsp;<bdi dir="ltr">+{pts}</bdi>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      };
       return (
         <>
-          <Big text={cur.question} wait="استعدوا للسؤال…" />
-          {cur.estimates && (
-            <div className="flex gap-[3vw]">
-              {TEAMS.map((t) => (
-                <Chip key={t} color={view.teams[t].color} label={view.teams[t].name} value={String(cur.estimates![t] ?? "—")} big />
-              ))}
+          <Big text={cur.question} wait="استعدوا للسؤال…" small={!!cur.estimates || !!cur.question && cur.question.length > 90} />
+          {cur.question && (
+            <div className="flex items-center gap-[2.5vw]">
+              {card(0)}
+              <div className="flex flex-col items-center gap-[1vh]">
+                <span className="text-[1.3vw] font-bold tracking-wide text-blue-200/70">الجواب</span>
+                {revealed ? (
+                  <div key="ans" className="fb-zoom relative flex items-center justify-center">
+                    <div className="fb-zoom-ring absolute inset-[-2vh] rounded-[1vw]" style={{ border: `0.4vh solid ${ROYAL}` }} />
+                    <span className="rounded-[0.6vw] px-[2.4vw] py-[2vh] text-[5vw] leading-none font-black tabular-nums" dir="ltr" style={{ background: `linear-gradient(180deg, ${ROYAL}, #1a44c4)`, boxShadow: `0 0 70px ${ROYAL}aa` }}>
+                      {fmt(cur.answer!)}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="flex size-[14vh] items-center justify-center rounded-[0.6vw] text-[8vh] font-black text-white/25" style={{ background: "#081433", borderTop: "0.5vh solid #14254f" }}>
+                    ؟
+                  </span>
+                )}
+              </div>
+              {card(1)}
             </div>
           )}
-          {cur.answer !== null && <Answer label="الجواب الصحيح" text={cur.answer.toLocaleString("en-US")} />}
-          {cur.result && <Result view={view} award={cur.result} />}
+          {revealed && cur.result && cur.result[0] + cur.result[1] === 0 && <Result view={view} award={cur.result} />}
+          {!revealed && cur.question && (
+            <p className="text-[1.3vw] text-blue-200/70">بالضبط = نقطتين · الأقرب = نقطة</p>
+          )}
         </>
       );
+    }
     case "acting": {
       const actor = cur.stage === "steal" ? (cur.team === 0 ? 1 : 0) : cur.team;
       // Choosing: every number is on screen. Once one is chosen, the screen zooms into it.
@@ -527,17 +589,6 @@ function Answer({ label, text }: { label: string; text: string }) {
       <span className="px-[3vw] py-[1.4vh] text-[3.4vw] leading-tight font-black" style={{ background: `linear-gradient(180deg, ${ROYAL}, #1a44c4)` }}>
         {text}
       </span>
-    </div>
-  );
-}
-
-function Chip({ color, label, value, big }: { color: string; label: ReactNode; value: string; big?: boolean }) {
-  return (
-    <div className="tv-pop flex min-w-[18vw] flex-col items-center gap-[1vh] rounded-[0.5vw] px-[2vw] pt-[1.4vh] pb-[1.8vh]" style={{ background: "#0b1a44", borderTop: `0.6vh solid ${color}` }}>
-      <p className="text-[1.5vw] font-black" style={{ color }}>
-        {label}
-      </p>
-      <p className={`${big ? "text-[4.4vw]" : "text-[3.2vw]"} flex min-w-[10vw] items-center justify-center rounded-[0.4vw] bg-white px-[1.5vw] leading-[1.25] font-black text-[#0a1840] tabular-nums`}>{value}</p>
     </div>
   );
 }
