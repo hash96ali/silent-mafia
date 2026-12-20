@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Gavel, Landmark, Lock, Mic, Pause, Trophy } from "lucide-react";
+import { Check, Crown, Gavel, Landmark, Lock, Mic, Pause } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FootballPublic, FootballSubPublic } from "../../features/football/public";
 import { SUB_NAMES } from "../../features/football/types";
@@ -711,83 +711,144 @@ function AwardFlash({ view, award }: { view: PublicView; award: [number, number]
   );
 }
 
+/** Counts from 0 up to `to`, starting `delay` ms after the screen mounts. */
+function useCountUp(to: number, delay: number, ms = 1300) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const t0 = performance.now() + delay;
+    const tick = (t: number) => {
+      const k = Math.max(0, Math.min(1, (t - t0) / ms));
+      setN(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to, delay, ms]);
+  return n;
+}
+
+const GOLD = "#fbbf24";
+
+/** Full time: whistle title, teams slide in, scores count up, the winner is crowned, then each round type's points. */
 function Victory({ view, s }: { view: PublicView; s: FootballPublic }) {
   const w = s.scores[0] === s.scores[1] ? null : s.scores[0] > s.scores[1] ? 0 : 1;
-  const color = w === null ? "#fbbf24" : view.teams[w].color;
+  const color = w === null ? GOLD : view.teams[w].color;
+  const score = [useCountUp(s.scores[0], 1800), useCountUp(s.scores[1], 1800)];
   const played = s.selected.map((x) => x.id).filter((id) => s.completed.includes(id) || s.bySub[id]);
-  const side = (t: TeamIndex) => {
+  const max = Math.max(1, ...played.flatMap((id) => s.bySub[id] ?? [0, 0]));
+
+  const crest = (t: TeamIndex) => {
     const c = view.teams[t].color;
     const won = w === t;
     return (
-      <div
-        className={`tv-rise flex w-[27vw] flex-col items-center gap-[1vh] rounded-[0.6vw] px-[2vw] py-[2.4vh] transition-opacity ${w !== null && !won ? "opacity-55" : ""}`}
-        style={{ animationDelay: t === 0 ? "0.2s" : "0.35s", background: won ? "linear-gradient(180deg, #13296b, #0b1a44)" : "#0b1a44", borderTop: `0.7vh solid ${c}`, boxShadow: won ? `0 0 80px ${c}66, inset 0 0 0 0.3vh ${c}` : "0 30px 60px -30px rgb(0 0 0 / 0.8)" }}
-      >
-        <p className="text-[3vw] leading-tight font-black" style={{ color: c }}>
-          {view.teams[t].name}
-        </p>
-        <p className="text-[1.2vw] text-blue-200/70">{s.lineup[t].join(" · ")}</p>
+      <div className={`${t === 0 ? "ft-in-r" : "ft-in-l"} relative`} style={{ animationDelay: "1.3s" }}>
+        <div className={w === null ? "" : won ? "ft-win" : "ft-lose"}>
+          {(won || w === null) && (
+            <div className="absolute inset-x-0 -top-[10vh] z-10 flex justify-center">
+              <Crown className="ft-crown size-[10vh]" style={{ color: GOLD, filter: `drop-shadow(0 0 20px ${GOLD})` }} fill={GOLD} strokeWidth={1.2} />
+            </div>
+          )}
+          <div
+            className="flex h-[34vh] w-[24vw] flex-col items-center justify-center gap-[1.5vh] px-[2vw]"
+            style={{
+              clipPath: "polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%)",
+              background: `linear-gradient(160deg, ${c}, ${c}88 45%, #0b1a44 100%)`,
+              boxShadow: "inset 0 0 0 0.6vh rgb(255 255 255 / 0.25)",
+            }}
+          >
+            <p className="text-[3.6vw] leading-none font-black text-white" style={{ textShadow: "0 0.4vh 2vh rgb(0 0 0 / 0.5)" }}>
+              {view.teams[t].name}
+            </p>
+            <p className="mb-[6vh] text-[1.2vw] font-bold text-white/85">{s.lineup[t].join(" · ")}</p>
+          </div>
+        </div>
       </div>
     );
   };
+
   return (
-    <div className="fb-bg relative flex h-full flex-col items-center justify-center gap-[3.5vh] overflow-hidden px-[4vw] text-center">
-      <div className="tv-confetti pointer-events-none absolute inset-0 overflow-hidden">
-        {Array.from({ length: 40 }, (_, i) => (
-          <span key={i} style={{ left: `${(i * 37) % 100}%`, background: [color, ROYAL, "#ffffff"][i % 3], animationDuration: `${3 + (i % 5) * 0.6}s`, animationDelay: `${(i % 9) * 0.35}s` }} />
-        ))}
+    <div className="fb-bg relative flex h-full flex-col items-center overflow-hidden px-[4vw] pt-[5vh] pb-[3vh] text-center">
+      {/* floodlights */}
+      <div className="ft-beam" style={{ right: "4vw", ["--from" as string]: "18deg", ["--to" as string]: "6deg" }} />
+      <div className="ft-beam" style={{ left: "4vw", ["--from" as string]: "-18deg", ["--to" as string]: "-6deg", animationDelay: "-3.5s" }} />
+      <svg viewBox="0 0 200 60" className="pointer-events-none absolute bottom-0 left-1/2 w-[90vw] -translate-x-1/2 opacity-[0.07]" fill="none" stroke="#fff" strokeWidth="0.4">
+        <line x1="0" y1="59.5" x2="200" y2="59.5" />
+        <circle cx="100" cy="60" r="22" />
+        <line x1="100" y1="0" x2="100" y2="60" />
+      </svg>
+      {(
+        <div className="tv-confetti ft-late pointer-events-none absolute inset-0 overflow-hidden">
+          {Array.from({ length: 46 }, (_, i) => (
+            <span key={i} style={{ left: `${(i * 37) % 100}%`, background: [color, GOLD, "#ffffff"][i % 3], animationDuration: `${3 + (i % 5) * 0.6}s`, animationDelay: `${(i % 9) * 0.35}s` }} />
+          ))}
+        </div>
+      )}
+
+      {/* the whistle */}
+      <div className="ft-flash pointer-events-none absolute inset-0 z-20 bg-white" />
+      <div className="ft-intro pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-[2vh]">
+        <p className="text-[2vw] font-black tracking-[0.5em] text-blue-200">FULL TIME</p>
+        <p className="text-[9vw] leading-none font-black" style={{ textShadow: `0 0 6vh ${ROYAL}` }}>
+          صافرة النهاية
+        </p>
       </div>
 
-      <div className="tv-rise flex items-stretch overflow-hidden rounded-[0.4vw] text-[1.4vw] font-black">
-        <span className="flex items-center gap-[0.6vw] bg-rose-600 px-[1.4vw] py-[0.7vh]">
-          <span className="size-[0.8vw] rounded-full bg-white" /> صافرة النهاية
+      <div className="ft-fade flex items-stretch overflow-hidden rounded-[0.4vw] text-[1.3vw] font-black" style={{ animationDelay: "1.4s" }}>
+        <span className="flex items-center gap-[0.6vw] bg-rose-600 px-[1.4vw] py-[0.6vh]">
+          <span className="size-[0.7vw] rounded-full bg-white" /> نهاية المباراة
         </span>
         <span className="flex items-center bg-[#0a1840] px-[1.6vw] text-blue-100">معلومات كورة · النتيجة النهائية</span>
       </div>
 
-      <div className="flex items-center gap-[2vw]">
-        {side(0)}
-        <div className="fb-zoom flex flex-col items-center gap-[1vh]">
-          <Trophy className="size-[9vh]" style={{ color, filter: `drop-shadow(0 0 24px ${color})` }} />
-          <div className="flex items-center gap-[1vw]">
+      <div className="mt-[8vh] flex items-start justify-center gap-[3vw]">
+        {crest(0)}
+        <div className="ft-fade flex flex-col items-center gap-[2vh] pt-[6vh]" style={{ animationDelay: "1.6s" }}>
+          <div className="flex items-center gap-[1.2vw]">
             {TEAMS.map((t, i) => (
               <span key={t} className="contents">
-                {i === 1 && <span className="text-[4vw] font-black text-white/40">–</span>}
-                <span className="flex h-[16vh] min-w-[11vw] items-center justify-center rounded-[0.6vw] bg-white px-[1.5vw] text-[10vh] leading-none font-black text-[#0a1840] tabular-nums" style={{ boxShadow: w === t ? `0 0 50px ${view.teams[t].color}` : "none" }}>
-                  {s.scores[t]}
+                {i === 1 && <span className="text-[5vw] font-black text-white/30">:</span>}
+                <span
+                  className="flex h-[19vh] min-w-[12vw] items-center justify-center rounded-[0.8vw] bg-white px-[1.5vw] text-[13vh] leading-none font-black text-[#0a1840] tabular-nums"
+                  style={{ boxShadow: `0 0 0 0.5vh ${view.teams[t].color}, 0 3vh 6vh -2vh rgb(0 0 0 / 0.7)` }}
+                >
+                  {score[t]}
                 </span>
               </span>
             ))}
           </div>
+          <div className="ft-late ft-shine px-[3vw] py-[1.2vh] text-[2.6vw] leading-tight font-black text-[#0a1840]" style={{ background: color, clipPath: "polygon(4% 0, 100% 0, 96% 100%, 0 100%)", boxShadow: `0 0 60px ${color}` }}>
+            {w === null ? "تعادل!" : `${view.teams[w].name} البطل`}
+          </div>
         </div>
-        {side(1)}
-      </div>
-
-      <div className="tv-pop px-[4vw] py-[1.4vh] text-[3.4vw] leading-tight font-black text-[#0a1840]" style={{ animationDelay: "0.6s", background: color, clipPath: "polygon(3% 0, 100% 0, 97% 100%, 0 100%)", boxShadow: `0 0 60px ${color}` }}>
-        {w === null ? "تعادل!" : `${view.teams[w].name} بطل معلومات كورة`}
+        {crest(1)}
       </div>
 
       {played.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-[0.8vw]">
-          {played.map((id, i) => {
-            const p = s.bySub[id] ?? [0, 0];
-            const lead = p[0] === p[1] ? null : p[0] > p[1] ? 0 : 1;
-            const Icon = SUB_THEME[id].icon;
-            return (
-              <div key={id} className="tv-rise flex w-[10.5vw] flex-col overflow-hidden rounded-[0.5vw]" style={{ animationDelay: `${0.8 + i * 0.08}s`, background: "#0b1a44", borderTop: `0.4vh solid ${lead === null ? "#14254f" : view.teams[lead].color}` }}>
-                <p className="flex items-center justify-center gap-[0.4vw] py-[0.8vh] text-[1vw] font-black text-blue-100">
-                  <Icon className="size-[1vw]" /> {SUB_NAMES[id]}
-                </p>
-                <div className="flex text-[1.8vw] leading-tight font-black tabular-nums">
-                  {TEAMS.map((t) => (
-                    <span key={t} className="flex-1 py-[0.6vh]" style={{ background: lead === t ? view.teams[t].color : "#081433", color: lead === t ? "#0a1840" : p[t] ? view.teams[t].color : "rgb(255 255 255 / 0.25)" }}>
-                      {p[t]}
-                    </span>
-                  ))}
+        <div className="ft-fade mt-auto w-[64vw] rounded-[0.6vw] px-[2vw] py-[1.6vh]" style={{ animationDelay: "3.6s", background: "rgb(8 20 51 / 0.85)", borderTop: `0.4vh solid ${ROYAL}` }}>
+          <p className="mb-[1vh] text-[1.1vw] font-bold tracking-wide text-blue-200/70">نقاط كل فقرة</p>
+          <div className="flex flex-col gap-[0.7vh]">
+            {played.map((id, i) => {
+              const p = s.bySub[id] ?? [0, 0];
+              const Icon = SUB_THEME[id].icon;
+              const delay = `${3.8 + i * 0.12}s`;
+              return (
+                <div key={id} className="grid grid-cols-[3vw_1fr_13vw_1fr_3vw] items-center gap-[1vw] text-[1.6vw] font-black">
+                  <span className="tabular-nums" style={{ color: p[0] ? view.teams[0].color : "rgb(255 255 255 / 0.3)" }}>{p[0]}</span>
+                  <div className="flex h-[2.2vh] justify-end overflow-hidden rounded-full bg-white/5">
+                    <span className="ft-bar h-full rounded-full" style={{ width: `${(p[0] / max) * 100}%`, background: view.teams[0].color, transformOrigin: "left", animationDelay: delay }} />
+                  </div>
+                  <span className="flex items-center justify-center gap-[0.5vw] text-[1.15vw] text-white">
+                    <Icon className="size-[1.1vw] text-blue-200" /> {SUB_NAMES[id]}
+                  </span>
+                  <div className="flex h-[2.2vh] justify-start overflow-hidden rounded-full bg-white/5">
+                    <span className="ft-bar h-full rounded-full" style={{ width: `${(p[1] / max) * 100}%`, background: view.teams[1].color, transformOrigin: "right", animationDelay: delay }} />
+                  </div>
+                  <span className="tabular-nums" style={{ color: p[1] ? view.teams[1].color : "rgb(255 255 255 / 0.3)" }}>{p[1]}</span>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

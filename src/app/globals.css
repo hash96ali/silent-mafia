@@ -262,3 +262,62 @@ body {
   0% { transform: scale(0.7); opacity: 0.9; }
   100% { transform: scale(1.5); opacity: 0; }
 }
+
+/* معلومات كورة full time: a timed sequence, like a broadcast package.
+   0–1.5s whistle title, 1.3s teams slide in, 1.8s scores count, 3.2s winner, 3.6s stats. */
+.ft-beam {
+  position: absolute;
+  top: -20vh;
+  width: 34vw;
+  height: 140vh;
+  background: linear-gradient(180deg, rgb(160 190 255 / 0.22), transparent 75%);
+  filter: blur(18px);
+  transform-origin: 50% 0;
+  animation: ft-sweep 7s ease-in-out infinite alternate;
+}
+@keyframes ft-sweep {
+  from { transform: rotate(var(--from)); }
+  to { transform: rotate(var(--to)); }
+}
+.ft-intro { animation: ft-intro 1.7s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes ft-intro {
+  0% { opacity: 0; transform: scale(2.6); filter: blur(20px); }
+  22% { opacity: 1; transform: scale(1); filter: blur(0); }
+  75% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(0.85); visibility: hidden; }
+}
+.ft-flash { animation: ft-flash 0.9s ease-out 0.3s both; }
+@keyframes ft-flash {
+  0% { opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.ft-in-r { animation: ft-in-r 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ft-in-l { animation: ft-in-l 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes ft-in-r { from { opacity: 0; transform: translateX(40vw) skewX(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes ft-in-l { from { opacity: 0; transform: translateX(-40vw) skewX(8deg); } to { opacity: 1; transform: none; } }
+.ft-fade { animation: ft-fade 0.7s ease-out both; }
+@keyframes ft-fade { from { opacity: 0; transform: translateY(2vh); } to { opacity: 1; transform: none; } }
+.ft-lose { animation: ft-lose 0.8s ease-out 3.2s both; }
+@keyframes ft-lose { to { opacity: 0.45; filter: grayscale(0.7); transform: scale(0.94); } }
+.ft-win { animation: ft-win 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) 3.2s both; }
+@keyframes ft-win { 0% { transform: scale(1); } 40% { transform: scale(1.1); filter: brightness(1.4); } 100% { transform: scale(1.05); } }
+.ft-crown { animation: ft-crown 0.8s cubic-bezier(0.3, 1.6, 0.5, 1) 3.4s both; }
+@keyframes ft-crown { from { opacity: 0; transform: translateY(-30vh) rotate(-25deg); } to { opacity: 1; transform: none; } }
+.ft-shine { position: relative; overflow: hidden; }
+.ft-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: ft-shine 3s ease-in-out 4s infinite;
+}
+@keyframes ft-shine { 0% { transform: translateX(-120%); } 40%, 100% { transform: translateX(120%); } }
+.ft-bar { animation: ft-bar 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes ft-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.ft-late { animation: ft-fade 0.5s ease-out 3.2s both; }
+@media (prefers-reduced-motion: reduce) {
+  .ft-beam, .ft-intro, .ft-flash, .ft-in-r, .ft-in-l, .ft-fade, .ft-lose, .ft-win, .ft-crown, .ft-shine::after, .ft-bar, .ft-late { animation: none; }
+  .ft-intro, .ft-flash { display: none; }
+}
