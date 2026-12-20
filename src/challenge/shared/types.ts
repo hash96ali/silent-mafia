@@ -4,6 +4,7 @@
  */
 import type { FootballPublic } from "../features/football/public";
 import type { FootballAction, FootballState } from "../features/football/types";
+import type { LettersAction, LettersPublic, LettersState } from "../features/letters/types";
 import type { SinJeemAction, SinJeemPublic, SinJeemState } from "../features/sin-jeem/types";
 
 export type TeamIndex = 0 | 1;
@@ -42,10 +43,10 @@ export type Question = {
 export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[] };
 
 /** Game states, keyed by game. Games not built yet have no entry. */
-export type GameStates = { sinJeem: SinJeemState; football: FootballState };
+export type GameStates = { sinJeem: SinJeemState; football: FootballState; letters: LettersState };
 export type BuiltGameId = keyof GameStates;
-export type GameActions = { sinJeem: SinJeemAction; football: FootballAction };
-export type GamePublics = { sinJeem: SinJeemPublic; football: FootballPublic };
+export type GameActions = { sinJeem: SinJeemAction; football: FootballAction; letters: LettersAction };
+export type GamePublics = { sinJeem: SinJeemPublic; football: FootballPublic; letters: LettersPublic };
 
 export type ChallengeSession = {
   code: string;

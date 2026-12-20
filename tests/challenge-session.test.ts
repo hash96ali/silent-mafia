@@ -8,7 +8,7 @@ import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { registerChallengeHandlers } from "@/challenge/server/handlers";
-import { createSession, publicView, reduceSession } from "@/challenge/server/session";
+import { buzz, buzzView, createSession, hostView, publicView, reduceSession } from "@/challenge/server/session";
 import { filePersistence, noPersistence } from "@/challenge/server/persistence";
 import { openStore } from "@/challenge/server/store";
 import type { BuzzView, ChallengeSession, HostView, PublicView, SessionAction } from "@/challenge/shared/types";
@@ -61,6 +61,76 @@ describe("challenge session", () => {
     let s = withTeams();
     s = apply(s, { type: "game", game: "sinJeem", action: { type: "start" } });
     expect(reduceSession(s, { type: "player:remove", playerId: s.players[0].id }, 1).ok).toBe(false);
+  });
+
+  it("plays حروف through the session: buzz routing, phones, TV privacy, undo and reset", () => {
+    let s = withTeams();
+    const [a, b] = s.players;
+    s = apply(
+      s,
+      { type: "game", game: "letters", action: { type: "configure", lineup: [[a.id], [b.id]], vertical: 1, totalBoards: 2 } },
+      { type: "game", game: "letters", action: { type: "start" } },
+      { type: "display:show", game: "letters" },
+    );
+    expect(s.games.letters.cells).toHaveLength(25);
+    expect(new Set(s.games.letters.cells.map((c) => c.letter)).size).toBe(25);
+    s = apply(
+      s,
+      { type: "game", game: "letters", action: { type: "pick", cell: 12 } },
+      { type: "game", game: "letters", action: { type: "load", question: { id: null, text: "سؤال سري", answer: "جواب سري", notes: "" } } },
+    );
+    // The TV doesn't see the question before it is shown.
+    expect(JSON.stringify(publicView(s, 0))).not.toContain("سؤال سري");
+    s = apply(s, { type: "game", game: "letters", action: { type: "open-buzzers" } });
+    const tv = publicView(s, 0);
+    expect(tv.game?.id).toBe("letters");
+    expect(JSON.stringify(tv)).toContain("سؤال سري");
+    expect(JSON.stringify(tv)).not.toContain("جواب سري");
+    expect(buzzView(s, a, 0).state).toBe("open");
+
+    const r = buzz(s, b.id, 0);
+    if (!r.ok) throw new Error(r.error);
+    s = r.session;
+    expect(s.games.letters.responder).toEqual({ team: 1, playerId: b.id });
+    expect(buzzView(s, b, 0).state).toBe("mine");
+    expect(buzzView(s, a, 0).state).toBe("other");
+    // A player in a running game can't be removed.
+    expect(reduceSession(s, { type: "player:remove", playerId: a.id }, 1).ok).toBe(false);
+
+    s = apply(s, { type: "game", game: "letters", action: { type: "judge", correct: true } });
+    expect(s.games.letters.cells[12].owner).toBe(1);
+    expect(s.games.letters.picker).toBe(1);
+    expect(hostView(s, [], 0).undoCount.letters).toBeGreaterThan(0);
+
+    // Timer clicks are not undo steps.
+    const steps = s.undo.letters.length;
+    s = apply(s, { type: "game", game: "letters", action: { type: "timer", op: "start" } });
+    expect(s.undo.letters.length).toBe(steps);
+
+    s = apply(s, { type: "game:undo", game: "letters" });
+    expect(s.games.letters.cells[12].owner).toBe(null);
+    expect(s.games.letters.stage).toBe("answering");
+
+    s = apply(s, { type: "game:reset", game: "letters" });
+    expect(s.games.letters.status).toBe("setup");
+    expect(s.games.letters.vertical).toBe(1);
+    expect(s.undo.letters).toHaveLength(0);
+    // Other games are untouched.
+    expect(s.games.sinJeem.lineup[0]).toEqual([a.id]);
+  });
+
+  it("buzzes nothing when حروف isn't on the TV", () => {
+    let s = withTeams();
+    const [a, b] = s.players;
+    s = apply(
+      s,
+      { type: "game", game: "letters", action: { type: "configure", lineup: [[a.id], [b.id]] } },
+      { type: "game", game: "letters", action: { type: "start" } },
+      { type: "game", game: "letters", action: { type: "pick", cell: 0 } },
+      { type: "game", game: "letters", action: { type: "load", question: { id: null, text: "س", answer: "ج", notes: "" } } },
+      { type: "game", game: "letters", action: { type: "open-buzzers" } },
+    );
+    expect(buzz(s, a.id, 0).ok).toBe(false);
   });
 
   it("the public view never carries the host token", () => {
@@ -182,5 +252,17 @@ describe("host, display and buzzers over sockets", () => {
     store.put(s);
     await store.flush();
     expect((await openStore(filePersistence(dir))).get("WXYZ")?.hostToken).toBe(s.hostToken);
+  });
+
+  it("gives sessions saved before حروف existed a fresh حروف", async () => {
+    const store = await openStore(filePersistence(dir));
+    const s = createSession("OLDS", Date.now()) as unknown as { games: Record<string, unknown>; undo: Record<string, unknown> };
+    delete s.games.letters;
+    delete s.undo.letters;
+    store.put(s as unknown as ChallengeSession);
+    await store.flush();
+    const back = (await openStore(filePersistence(dir))).get("OLDS");
+    expect(back?.games.letters.status).toBe("setup");
+    expect(back?.undo.letters).toEqual([]);
   });
 });

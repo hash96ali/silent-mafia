@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import type { SubId } from "../../features/football/types";
 import { SUB_NAMES } from "../../features/football/types";
+import { ARABIC_LETTERS } from "../../features/letters/logic";
 import type {
   GameId,
   HostView,
@@ -59,14 +60,16 @@ const NAMED: SubId[] = ["acting", "password", "commentator", "who", "career"];
 export function ContentPanel({ view }: { view: HostView }) {
   const [game, setGame] = useState<GameId>("sinJeem");
   const [fbSub, setFbSub] = useState<SubId>("habd");
+  const [letter, setLetter] = useState<string>(ARABIC_LETTERS[0]);
   const [draft, setDraft] = useState<QuestionDraft>(empty("sinJeem"));
   const [uploading, setUploading] = useState(false);
   const { report, toast } = useErrors();
   const football = game === "football";
-  const sub = football ? fbSub : null;
+  const letters = game === "letters";
+  const sub = football ? fbSub : letters ? letter : null;
   const named = football && NAMED.includes(fbSub);
   const list = view.content.filter(
-    (q) => q.game === game && (!football || q.sub === fbSub),
+    (q) => q.game === game && (!football || q.sub === fbSub) && (!letters || q.sub === letter),
   );
   const items = draft.items ?? [];
 
@@ -86,7 +89,8 @@ export function ContentPanel({ view }: { view: HostView }) {
     setDraft((d) => ({ ...d, media: res.id }));
   }
 
-  const edit = (q: Question) =>
+  const edit = (q: Question) => {
+    if (q.game === "letters" && q.sub) setLetter(q.sub);
     setDraft({
       id: q.id,
       game: q.game,
@@ -99,6 +103,7 @@ export function ContentPanel({ view }: { view: HostView }) {
       media: q.media ?? null,
       itemMedia: q.itemMedia ?? [],
     });
+  };
   const pics = draft.itemMedia ?? [];
   const [stageBusy, setStageBusy] = useState<number | null>(null);
   const [finding, setFinding] = useState<number | null>(null);
@@ -163,7 +168,7 @@ export function ContentPanel({ view }: { view: HostView }) {
               onChange={(e) => {
                 const g = e.target.value as GameId;
                 setGame(g);
-                setDraft(empty(g, g === "football" ? fbSub : null));
+                setDraft(empty(g, g === "football" ? fbSub : g === "letters" ? letter : null));
               }}
             >
               {GAMES.map((g) => (
@@ -191,6 +196,27 @@ export function ContentPanel({ view }: { view: HostView }) {
                 ))}
               </select>
             </Labeled>
+          )}
+          {letters && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-neutral-400">الحرف</span>
+              <div className="grid grid-cols-7 gap-1.5">
+                {ARABIC_LETTERS.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => {
+                      setLetter(l);
+                      setDraft((d) => ({ ...d, sub: l }));
+                    }}
+                    className={`rounded-lg border py-1.5 text-lg font-black transition ${l === letter ? "border-fuchsia-400 bg-fuchsia-500/25 text-white" : "border-white/10 bg-black/30 text-neutral-300 hover:border-fuchsia-400/50"}`}
+                  >
+                    {l}
+                    <span className="block text-[10px] font-normal text-neutral-500">{view.content.filter((q) => q.game === "letters" && q.sub === l).length}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
           {!named && (
             <Labeled label="السؤال">
@@ -381,7 +407,9 @@ export function ContentPanel({ view }: { view: HostView }) {
         title={
           football
             ? `${GAME_NAMES[game]} · ${SUB_NAMES[fbSub]}`
-            : `أسئلة ${GAME_NAMES[game]}`
+            : letters
+              ? `${GAME_NAMES[game]} · حرف «${letter}»`
+              : `أسئلة ${GAME_NAMES[game]}`
         }
         aside={
           <span className="text-sm text-neutral-400">{list.length} سؤال</span>

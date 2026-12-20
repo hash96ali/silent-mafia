@@ -43,7 +43,7 @@ export const GAMES: GameEntry[] = [
     tagline: "لوحة الحروف",
     description: "جاوب واكسب الحرف بلون فريقك، وأول فريق يوصل طرفي اللوحة يفوز.",
     players: "فريقان",
-    href: null,
+    href: "/host?game=letters",
     glow: "168 85 247",
     icon: "letters",
   },

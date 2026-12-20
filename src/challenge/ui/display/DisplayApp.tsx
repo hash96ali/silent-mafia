@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { PublicView } from "../../shared/types";
 import { useDisplay } from "../client";
 import { FootballDisplay } from "../games/FootballDisplay";
+import { LettersDisplay } from "../games/LettersDisplay";
 import { SinJeemDisplay } from "../games/SinJeemDisplay";
 
 /** The TV. Read-only: it only receives the public view. */
@@ -28,6 +29,8 @@ export function DisplayApp({ code }: { code: string }) {
         <div className="flex h-full items-center justify-center text-[2vw] text-neutral-400">جارٍ الاتصال…</div>
       ) : view.game?.id === "sinJeem" ? (
         <SinJeemDisplay view={view} state={view.game.state} offset={offset.current} />
+      ) : view.game?.id === "letters" ? (
+        <LettersDisplay view={view} state={view.game.state} offset={offset.current} />
       ) : view.game?.id === "football" ? (
         <FootballDisplay view={view} state={view.game.state} offset={offset.current} />
       ) : (

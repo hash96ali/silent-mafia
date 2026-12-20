@@ -308,3 +308,32 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .gs-bulbs, .gs-in, .sb-beam, .sb-row, .sb-row::after, .sb-tick, .sb-glow, .cs-line, .cs-up { animation: none; }
 }
+
+/* حروف on the TV: a bright toy-box of colour on deep violet. */
+.lt-bg {
+  background:
+    radial-gradient(40% 50% at 6% 10%, rgb(244 114 182 / 0.75), transparent 70%),
+    radial-gradient(35% 45% at 96% 8%, rgb(250 204 21 / 0.55), transparent 70%),
+    radial-gradient(45% 55% at 94% 96%, rgb(34 211 238 / 0.7), transparent 70%),
+    radial-gradient(40% 50% at 4% 96%, rgb(163 230 53 / 0.5), transparent 70%),
+    radial-gradient(50% 50% at 50% 50%, rgb(168 85 247 / 0.55), transparent 80%),
+    linear-gradient(160deg, #6d28d9 0%, #4c1d95 45%, #312e81 100%);
+}
+.lt-blob { position: absolute; border-radius: 9999px; filter: blur(70px); opacity: 0.7; animation: lt-float 14s ease-in-out infinite alternate; }
+@keyframes lt-float { from { transform: translate(0, 0) scale(1); } to { transform: translate(4vw, -5vh) scale(1.2); } }
+.lt-cell-pick { animation: lt-pick 1.1s ease-in-out infinite; }
+@keyframes lt-pick { 0%, 100% { transform: scale(1.06); } 50% { transform: scale(1.16); filter: brightness(1.15); } }
+.lt-cell-own { animation: lt-own 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes lt-own { 0% { transform: scale(0.4) rotate(-30deg); filter: brightness(2.2); } 60% { transform: scale(1.18); } 100% { transform: none; } }
+.lt-cell-chain { animation: lt-chain 1.4s ease-in-out infinite both; }
+@keyframes lt-chain { 0%, 100% { transform: scale(1); filter: brightness(1); } 40% { transform: scale(1.14); filter: brightness(1.6) saturate(1.3); } }
+.lt-cell-click:hover polygon:first-child { filter: brightness(0.92); }
+.lt-in { animation: lt-in 0.6s cubic-bezier(0.2, 1.2, 0.3, 1) both; }
+@keyframes lt-in { from { opacity: 0; transform: translateX(-4vw) scale(0.96); } to { opacity: 1; transform: none; } }
+.lt-ring { position: absolute; inset: 0; border-radius: 9999px; border: 0.5vw solid currentColor; animation: lt-ring 2.2s ease-out infinite; }
+@keyframes lt-ring { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.9); opacity: 0; } }
+.lt-shimmer { background-size: 200% 100%; animation: lt-shimmer 3s linear infinite; }
+@keyframes lt-shimmer { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lt-blob, .lt-cell-pick, .lt-cell-own, .lt-cell-chain, .lt-in, .lt-ring, .lt-shimmer { animation: none; }
+}

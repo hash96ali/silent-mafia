@@ -2,6 +2,8 @@ import { randomBytes, randomInt } from "node:crypto";
 import { footballDeadline, footballTeamOf, footballUndoable, initFootball, reduceFootball, resetFootball } from "../features/football/logic";
 import { footballPublic } from "../features/football/public";
 import type { FootballAction } from "../features/football/types";
+import { initLetters, lettersPublic, lettersTeamOf, reduceLetters, resetLetters } from "../features/letters/logic";
+import type { LettersAction } from "../features/letters/types";
 import { initSinJeem, reduceSinJeem, resetSinJeem, sinJeemPublic, teamOf } from "../features/sin-jeem/logic";
 import type { SinJeemAction } from "../features/sin-jeem/types";
 import type {
@@ -46,8 +48,8 @@ export function createSession(code: string, now: number): ChallengeSession {
     ],
     players: [],
     activeGame: null,
-    games: { sinJeem: initSinJeem(), football: initFootball() },
-    undo: { sinJeem: [], football: [] },
+    games: { sinJeem: initSinJeem(), football: initFootball(), letters: initLetters() },
+    undo: { sinJeem: [], football: [], letters: [] },
   };
 }
 
@@ -68,10 +70,11 @@ function dropFromLineups(s: ChallengeSession, playerId: string): ChallengeSessio
   return {
     sinJeem: { ...s.games.sinJeem, lineup: drop(s.games.sinJeem.lineup) },
     football: { ...s.games.football, lineup: drop(s.games.football.lineup) },
+    letters: { ...s.games.letters, lineup: drop(s.games.letters.lineup) },
   };
 }
 
-const BUILT: BuiltGameId[] = ["sinJeem", "football"];
+const BUILT: BuiltGameId[] = ["sinJeem", "football", "letters"];
 
 /** Applies one host action. Pure: returns a new session. */
 export function reduceSession(s: ChallengeSession, a: SessionAction, now: number): Result {
@@ -122,6 +125,7 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
       // Resets only this game. Other games are never touched.
       if (a.game === "sinJeem") return done({ ...s, games: { ...s.games, sinJeem: resetSinJeem(s.games.sinJeem) }, undo: { ...s.undo, sinJeem: [] } });
       if (a.game === "football") return done({ ...s, games: { ...s.games, football: resetFootball(s.games.football) }, undo: { ...s.undo, football: [] } });
+      if (a.game === "letters") return done({ ...s, games: { ...s.games, letters: resetLetters(s.games.letters) }, undo: { ...s.undo, letters: [] } });
       return fail("لعبة غير معروفة.");
     }
     case "game": {
@@ -142,6 +146,13 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
         const stack = footballUndoable(a.action as FootballAction) ? [...s.undo.football, prev].slice(-UNDO_LIMIT) : s.undo.football;
         return done({ ...s, games: { ...s.games, football: res.state }, undo: { ...s.undo, football: stack } });
       }
+      if (a.game === "letters") {
+        const prev = s.games.letters;
+        const res = reduceLetters(prev, a.action as LettersAction, { ...ctx, rng: Math.random });
+        if (!res.ok) return res;
+        const stack = a.action.type !== "timer" ? [...s.undo.letters, prev].slice(-UNDO_LIMIT) : s.undo.letters;
+        return done({ ...s, games: { ...s.games, letters: res.state }, undo: { ...s.undo, letters: stack } });
+      }
       return fail("لعبة غير معروفة.");
     }
   }
@@ -152,13 +163,19 @@ function playingIn(s: ChallengeSession, playerId: string): boolean {
   const live = (st: string) => st === "playing" || st === "paused";
   const sj = s.games.sinJeem;
   const fb = s.games.football;
-  return (live(sj.status) && teamOf(sj, playerId) !== null) || (live(fb.status) && footballTeamOf(fb, playerId) !== null);
+  const lt = s.games.letters;
+  return (
+    (live(sj.status) && teamOf(sj, playerId) !== null) ||
+    (live(fb.status) && footballTeamOf(fb, playerId) !== null) ||
+    (live(lt.status) && lettersTeamOf(lt, playerId) !== null)
+  );
 }
 
 /** A buzz from a player's phone, routed to the game on the TV. */
 export function buzz(s: ChallengeSession, playerId: string, now: number): Result {
-  if (s.activeGame !== "sinJeem") return fail("لا توجد أسئلة مفتوحة الآن.");
-  return reduceSession(s, { type: "game", game: "sinJeem", action: { type: "buzz", playerId } }, now);
+  if (s.activeGame === "sinJeem") return reduceSession(s, { type: "game", game: "sinJeem", action: { type: "buzz", playerId } }, now);
+  if (s.activeGame === "letters") return reduceSession(s, { type: "game", game: "letters", action: { type: "buzz", playerId } }, now);
+  return fail("لا توجد أسئلة مفتوحة الآن.");
 }
 
 export function hostView(s: ChallengeSession, content: Question[], now: number): HostView {
@@ -168,7 +185,7 @@ export function hostView(s: ChallengeSession, content: Question[], now: number):
     players: s.players,
     activeGame: s.activeGame,
     games: s.games,
-    undoCount: { sinJeem: s.undo.sinJeem.length, football: s.undo.football.length },
+    undoCount: { sinJeem: s.undo.sinJeem.length, football: s.undo.football.length, letters: s.undo.letters.length },
     content,
     serverNow: now,
   };
@@ -180,7 +197,9 @@ export function publicView(s: ChallengeSession, now: number): PublicView {
       ? { id: "sinJeem", state: sinJeemPublic(s.games.sinJeem, s.players) }
       : s.activeGame === "football"
         ? { id: "football", state: footballPublic(s.games.football, s.players) }
-        : null;
+        : s.activeGame === "letters"
+          ? { id: "letters", state: lettersPublic(s.games.letters, s.players) }
+          : null;
   return { code: s.code, teams: s.teams, activeGame: s.activeGame, game, serverNow: now };
 }
 
@@ -195,6 +214,16 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
       else if (sj.stage === "answering" && sj.responder) {
         state = sj.responder.playerId === player.id ? "mine" : "other";
         responder = s.players.find((p) => p.id === sj.responder!.playerId)?.name ?? s.teams[sj.responder.team].name;
+      }
+    }
+  } else if (s.activeGame === "letters") {
+    const lt = s.games.letters;
+    const myTeam = lettersTeamOf(lt, player.id);
+    if (lt.status === "playing" && myTeam !== null) {
+      if (lt.stage === "buzzing") state = lt.tried[myTeam] ? "locked" : "open";
+      else if (lt.stage === "answering" && lt.responder) {
+        state = lt.responder.playerId === player.id || (lt.responder.playerId === null && lt.responder.team === myTeam) ? "mine" : "other";
+        responder = s.players.find((p) => p.id === lt.responder!.playerId)?.name ?? s.teams[lt.responder.team].name;
       }
     }
   }

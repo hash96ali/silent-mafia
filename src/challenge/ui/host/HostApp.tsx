@@ -10,6 +10,7 @@ import { call, clearHost, loadHost, saveHost, useHost, type HostCreds } from "..
 import { Btn, Card, ConfirmBtn, field, useErrors } from "../kit";
 import { FootballHost } from "../games/FootballHost";
 import { FOOTBALL_LOOK } from "../games/footballTheme";
+import { LettersHost } from "../games/LettersHost";
 import { SinJeemHost } from "../games/SinJeemHost";
 import { ContentPanel } from "./ContentPanel";
 import { TeamsPanel } from "./TeamsPanel";
@@ -18,7 +19,7 @@ type Tab = "games" | "teams" | "content";
 
 const GAME_LIST: { id: GameId; built: boolean; blurb: string }[] = [
   { id: "football", built: true, blurb: "٨ فئات، لاعبان لكل فريق" },
-  { id: "letters", built: false, blurb: "لوحة الحروف والمسار" },
+  { id: "letters", built: true, blurb: "لوحة الحروف والمسار" },
   { id: "sinJeem", built: true, blurb: "أسئلة عامة وأزرار سرعة" },
   { id: "top10", built: false, blurb: "عشر إجابات مرتبة" },
   { id: "possession", built: false, blurb: "٣ لاعبين لكل فريق والعلامات الخضراء" },
@@ -154,6 +155,7 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
         {tab === "teams" && <TeamsPanel view={view} run={run} />}
         {tab === "content" && <ContentPanel view={view} />}
         {tab === "games" && open === "football" && <FootballHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
+        {tab === "games" && open === "letters" && <LettersHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && open === "sinJeem" && <SinJeemHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && !open && (
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -172,7 +174,7 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
                       <div className="flex items-center justify-between">
                         <span className="text-lg font-black text-white">{GAME_NAMES[g.id]}</span>
                         <span className="text-xs text-neutral-400">
-                          {!g.built ? "قريبًا" : state?.status === "setup" ? "لم تبدأ" : state?.status === "finished" ? "انتهت" : state && "round" in state ? `الجولة ${state.round}` : state?.status === "paused" ? "متوقفة" : "جارية"}
+                          {!g.built ? "قريبًا" : state?.status === "setup" ? "لم تبدأ" : state?.status === "finished" ? "انتهت" : state && "round" in state ? `الجولة ${state.round}` : state && "board" in state && state.status === "playing" ? `اللوحة ${state.board}` : state?.status === "paused" ? "متوقفة" : "جارية"}
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-neutral-400">{g.blurb}</p>
