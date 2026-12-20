@@ -41,7 +41,9 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
 
           <section className={`grid flex-1 items-center gap-[3vw] px-[3vw] pb-[3vh] ${side ? "grid-cols-[1fr_auto]" : "grid-cols-1"}`}>
             {side && <SidePanel view={view} s={s} now={now} showTimer={showTimer} />}
-            <div className="flex flex-col items-center gap-[1.6vh]">
+            <div className="relative flex flex-col items-center gap-[1.6vh]">
+              {/* Light pooling on the floor under the board. */}
+              <div className="pointer-events-none absolute bottom-[2vh] left-1/2 h-[16vh] w-[90%] -translate-x-1/2 rounded-[50%] bg-[#a855f7]/30 blur-[5vh]" aria-hidden />
               <HexBoard
                 cells={s.cells}
                 teams={view.teams}
@@ -49,8 +51,15 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
                 selected={s.cell}
                 path={s.path}
                 animated
-                className="block transition-all duration-700"
-                style={{ height: side ? "76vh" : "69vh", aspectRatio: `${BOARD_W} / ${BOARD_H}` }}
+                className="relative block transition-all duration-700"
+                style={{
+                  height: side ? "76vh" : "69vh",
+                  aspectRatio: `${BOARD_W} / ${BOARD_H}`,
+                  // Tipped back a little, like a lit stage floor.
+                  transform: "perspective(1800px) rotateX(14deg)",
+                  transformOrigin: "50% 65%",
+                  filter: "drop-shadow(0 3vh 3vh rgb(0 0 0 / 0.7))",
+                }}
               />
               {s.stage === "pick" && <PickerBar view={view} s={s} />}
             </div>

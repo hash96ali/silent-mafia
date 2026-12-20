@@ -16,7 +16,9 @@ const R = 50;
 const W = Math.sqrt(3) * R;
 const PAD = 26;
 export const BOARD_W = SIZE * W + W / 2 + PAD * 2;
-export const BOARD_H = 2 * R + (SIZE - 1) * 1.5 * R + PAD * 2;
+/** How thick each tile is: its side wall shows this far below the face. */
+const DEPTH = 9;
+export const BOARD_H = 2 * R + (SIZE - 1) * 1.5 * R + PAD * 2 + DEPTH;
 
 /** The neon look: dark glass cells with violet rims, the picked cell lit fuchsia, owned cells in the team's colour. */
 export const NEON = {
@@ -130,6 +132,22 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
           <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
           <stop offset="1" stopColor="#000000" stopOpacity="0.22" />
         </linearGradient>
+        {/* One light above the board, so every tile's bevel catches it from the same place. */}
+        <filter id={`${uid}-bevel`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="soft" />
+          <feSpecularLighting in="soft" surfaceScale="7" specularConstant="1.05" specularExponent="18" lightingColor="#ffffff" result="spec">
+            <fePointLight x={BOARD_W / 2} y={-220} z={320} />
+          </feSpecularLighting>
+          <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn" />
+          <feComposite in="SourceGraphic" in2="specIn" operator="arithmetic" k1="0" k2="1" k3="0.6" k4="0" />
+        </filter>
+        <radialGradient id={`${uid}-spot`} cx="50%" cy="18%" r="75%">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.32" />
+          <stop offset="0.55" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+        <filter id={`${uid}-emboss`} x="-20%" y="-20%" width="140%" height="160%">
+          <feDropShadow dx="0" dy="3" stdDeviation="1.6" floodColor="#000000" floodOpacity="0.7" />
+        </filter>
         <filter id={`${uid}-glow`} x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="6" result="b" />
           <feMerge>
@@ -143,10 +161,23 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
       {(["top", "bottom", "left", "right"] as const).map((e) => {
         const color = e === "top" || e === "bottom" ? vColor : hColor;
         return (
-          <g key={e} stroke={color} strokeWidth="11" strokeLinecap="round" filter={`url(#${uid}-glow)`}>
-            {EDGES[e].map((s, k) => (
-              <line key={k} {...s} />
-            ))}
+          <g key={e} strokeWidth="11" strokeLinecap="round">
+            {/* The rail's thickness, then the lit rail on top. */}
+            <g stroke={color} opacity="0.45" transform={`translate(0 ${DEPTH - 2})`}>
+              {EDGES[e].map((s, k) => (
+                <line key={k} {...s} />
+              ))}
+            </g>
+            <g stroke={color} filter={`url(#${uid}-glow)`}>
+              {EDGES[e].map((s, k) => (
+                <line key={k} {...s} />
+              ))}
+            </g>
+            <g stroke="#ffffff" strokeWidth="3" opacity="0.45" transform="translate(0 -2)">
+              {EDGES[e].map((s, k) => (
+                <line key={k} {...s} />
+              ))}
+            </g>
           </g>
         );
       })}
@@ -173,16 +204,24 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
             data-letter={c.letter}
             data-owner={c.owner ?? ""}
           >
-            <polygon
-              points={hexPoints(x, y, R - 3)}
-              fill={fill}
-              stroke={isSel ? NEON.pickRim : lit ? "#ffffff" : free ? NEON.rim : teams[c.owner!].color}
-              strokeWidth={isSel || lit ? 5 : 2.5}
-              filter={!free || isSel || lit ? `url(#${uid}-glow)` : undefined}
-            />
-            {/* Light from the top, a little shade at the bottom: the owned and picked cells look like glossy tiles. */}
-            {(!free || isSel) && <polygon points={hexPoints(x, y, R - 3)} fill={`url(#${uid}-shade)`} />}
+            <g filter={!free || isSel || lit ? `url(#${uid}-glow)` : undefined}>
+              {/* The tile's side wall, a darker copy just below the face. */}
+              <polygon points={hexPoints(x, y + DEPTH, R - 3)} fill={isSel ? NEON.pick[1] : free ? "#05020b" : teams[c.owner!].color} />
+              <polygon points={hexPoints(x, y + DEPTH, R - 3)} fill="#000000" opacity={free ? 0.6 : 0.5} />
+              {/* The face, lit from above. */}
+              <polygon
+                points={hexPoints(x, y, R - 3)}
+                fill={fill}
+                stroke={isSel ? NEON.pickRim : lit ? "#ffffff" : free ? NEON.rim : teams[c.owner!].color}
+                strokeWidth={isSel || lit ? 5 : 2.5}
+                filter={`url(#${uid}-bevel)`}
+              />
+            </g>
+            <polygon points={hexPoints(x, y, R - 3)} fill={`url(#${uid}-spot)`} opacity={free && !isSel ? 0.55 : 1} pointerEvents="none" />
+            {(!free || isSel) && <polygon points={hexPoints(x, y, R - 3)} fill={`url(#${uid}-shade)`} pointerEvents="none" />}
             <text
+              filter={`url(#${uid}-emboss)`}
+              pointerEvents="none"
               x={x}
               y={y + 2}
               textAnchor="middle"
