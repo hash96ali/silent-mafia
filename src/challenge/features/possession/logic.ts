@@ -4,6 +4,18 @@ import { POSSESSION_TEAM_MAX, type PossessionAction, type PossessionPublic, type
 
 export const POSSESSION_DEFAULTS = { answerSec: 10 };
 
+/** The rules as read out before play (TV and host panel). */
+export function possessionRules(answerSec: number): string[] {
+  return [
+    "أسرع زر يجاوب. اللي عنده علم، زره مقفل.",
+    `بعد ما تضغط عندك \u2066${answerSec}\u2069 ثانية تجاوب.`,
+    "الجواب الصح: ترفع علمك على برجك، أو تطيّح علم لاعب من الخصم وأنت ما تاخذ علم.",
+    "الجواب الغلط: السؤال ينتقل للفريق الثاني، وإذا غلطوا ينفتح للكل.",
+    "اللي يغش، المقدّم يمنعه من سؤال أو يشيل علمه.",
+    "أول فريق يرفع أعلام كل لاعبينه يفوز.",
+  ];
+}
+
 export function initPossession(): PossessionState {
   return {
     status: "setup",
@@ -105,7 +117,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
     case "start":
       if (s.status !== "setup") return fail("اللعبة بدأت بالفعل.");
       if (!s.lineup[0].length || !s.lineup[1].length) return fail("كل فريق يحتاج لاعبًا واحدًا على الأقل.");
-      return { ok: true, state: { ...s, status: "playing", round: 1, stage: "load", marks: [], scores: [0, 0], history: [{ at: now, round: 1, text: "بدأ الاستحواذ: السؤال 1" }] } };
+      return { ok: true, state: { ...s, status: "playing", round: 1, stage: "load", marks: [], scores: [0, 0], briefing: true, history: [{ at: now, round: 1, text: "بدأ الاستحواذ: السؤال 1" }] } };
     case "pause":
       if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
       return { ok: true, state: { ...s, status: "paused", timer: pauseTimer(s.timer, now) } };
@@ -119,6 +131,12 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
 
   if (s.status === "paused") return fail("اللعبة متوقفة مؤقتًا.");
   if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
+
+  if (a.type === "rules") {
+    if (a.show && s.stage !== "load" && s.stage !== "done" && s.stage !== "ready") return fail("اعرض القوانين بين الأسئلة.");
+    return { ok: true, state: { ...s, briefing: !!a.show } };
+  }
+  if (s.briefing && a.type !== "ban" && a.type !== "unban" && a.type !== "strip" && a.type !== "timer") return fail("القوانين على الشاشة. ابدأ اللعب أولًا.");
 
   switch (a.type) {
     case "load": {
@@ -258,6 +276,8 @@ export function possessionPublic(s: PossessionState, players: Player[]): Possess
   const row = (t: TeamIndex) => s.lineup[t].map((id) => ({ id, name: name(id), marked: s.marks.includes(id), banned: s.status === "playing" && isBanned(s, id) }));
   return {
     status: s.status,
+    briefing: s.status === "playing" && !!s.briefing,
+    answerSec: s.answerSec,
     round: s.round,
     scores: s.scores,
     lineup: [row(0), row(1)],

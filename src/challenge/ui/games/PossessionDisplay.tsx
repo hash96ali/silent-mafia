@@ -1,6 +1,7 @@
 "use client";
 
-import { Ban, Pause, X, Zap } from "lucide-react";
+import { Ban, Pause, Trophy, X, Zap } from "lucide-react";
+import { possessionRules } from "../../features/possession/logic";
 import type { PossessionPublic } from "../../features/possession/types";
 import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
@@ -22,8 +23,8 @@ export function PossessionDisplay({ view, state: s, offset }: { view: PublicView
 
   return (
     <div className="ps-bg absolute inset-0 overflow-hidden">
-      {s.status === "finished" ? (
-        <Final view={view} s={s} />
+      {s.briefing ? (
+        <Rules s={s} />
       ) : (
         <div className="relative flex h-full flex-col">
           <header className="pt-[3vh] text-center">
@@ -33,7 +34,9 @@ export function PossessionDisplay({ view, state: s, offset }: { view: PublicView
           </header>
 
           <div className="flex h-[22vh] flex-col items-center justify-center gap-[1.4vh] px-[10vw]">
-            {s.question && (
+            {s.status === "finished" ? (
+              <Winner view={view} s={s} />
+            ) : s.question && (
               <div key={s.question} className="tv-rise w-full rounded-[2vw] px-[3vw] py-[2.4vh] text-center" style={glass(SAND)}>
                 <p className="text-[2.7vw] leading-snug font-black">{s.question}</p>
                 {s.answer && (
@@ -67,10 +70,16 @@ export function PossessionDisplay({ view, state: s, offset }: { view: PublicView
 
 function Side({ view, s, team, claim, miss }: { view: PublicView; s: PossessionPublic; team: TeamIndex; claim: PossessionPublic["lastClaim"]; miss: string | null }) {
   const color = view.teams[team].color;
+  const over = s.status === "finished" && s.winner !== null;
   // After a wrong answer the question is the other team's: this side waits.
-  const waiting = (s.stage === "buzzing" || s.stage === "answering") && s.phase === "steal" && s.stealTeam !== team;
+  const waiting = !over && (s.stage === "buzzing" || s.stage === "answering") && s.phase === "steal" && s.stealTeam !== team;
+  // Game won: the losing side goes dark and grey.
+  const lost = over && s.winner !== team;
   return (
-    <div className={`relative flex flex-col items-center gap-[2vh] transition-opacity duration-500 ${waiting ? "opacity-35" : ""}`}>
+    <div
+      className={`relative flex flex-col items-center gap-[2vh] transition-all duration-1000 ${waiting ? "opacity-35" : ""}`}
+      style={lost ? { filter: "grayscale(1) brightness(0.45)" } : over ? { filter: `drop-shadow(0 0 3vh ${color}66)` } : undefined}
+    >
       <p className="text-[2.6vw] leading-none font-black" style={{ color, textShadow: `0 0 2.4vh ${color}` }}>
         {view.teams[team].name}
       </p>
@@ -187,7 +196,7 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
 /** The middle: the answer timer while someone answers, a pulsing bolt while the buzzers are open. */
 function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: number }) {
   const answering = s.stage === "answering" && s.responder;
-  const color = answering ? view.teams[s.responder!.team].color : SAND;
+  const color = s.status === "finished" && s.winner !== null ? view.teams[s.winner].color : answering ? view.teams[s.responder!.team].color : SAND;
   const sec = secondsLeft(s.timer, now);
   const total = s.timer.durationMs / 1000;
   const r = 44;
@@ -201,7 +210,9 @@ function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: nu
         <circle cx="50" cy="50" r={r} fill="#0c0905" stroke={`${tone}44`} strokeWidth={answering ? 8 : 6} />
         {answering && <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />}
       </svg>
-      {answering ? (
+      {s.status === "finished" && s.winner !== null ? (
+        <Trophy className="tv-pop relative size-[12vh]" style={{ color: view.teams[s.winner].color, filter: `drop-shadow(0 0 2.4vh ${view.teams[s.winner].color})` }} />
+      ) : answering ? (
         <span className={`relative text-[18vh] leading-none font-black tabular-nums ${danger ? "tv-pulse text-rose-300" : "text-white"}`} style={{ textShadow: `0 0 4vh ${tone}` }}>
           {fmtTime(sec)}
         </span>
@@ -216,25 +227,38 @@ function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: nu
   );
 }
 
-function Final({ view, s }: { view: PublicView; s: PossessionPublic }) {
-  const w = s.winner;
-  const color = w === null ? SAND : view.teams[w].color;
+/** Game won: the winner's name where the question was. */
+function Winner({ view, s }: { view: PublicView; s: PossessionPublic }) {
+  if (s.winner === null) return <p className="text-[3.4vw] font-black text-white/70">انتهت اللعبة</p>;
+  const color = view.teams[s.winner].color;
   return (
-    <div className="relative flex h-full flex-col items-center justify-center gap-[3vh] text-center">
-      <div className="pointer-events-none absolute top-1/2 left-1/2 size-[70vh] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[10vh]" style={{ background: `${color}33` }} aria-hidden />
-      <p className="tp-shimmer relative bg-clip-text text-[2.6vw] font-black text-transparent" style={NEON_TEXT}>
-        الاستحواذ
+    <div className="tv-rise text-center">
+      <p className="text-[5.4vw] leading-tight font-black" style={{ color, textShadow: `0 0 5vh ${color}` }}>
+        فاز {view.teams[s.winner].name}
       </p>
-      <h1 className="tv-rise relative text-[6vw] leading-tight font-black" style={{ color, textShadow: `0 0 5vh ${color}` }}>
-        {w === null ? "انتهت اللعبة" : view.teams[w].name}
-      </h1>
-      {w !== null && (
-        <div className="relative flex items-end gap-[1.6vw]">
-          {s.lineup[w].map((p) => (
-            <Tower key={p.id} p={p} color={color} turn={false} raised={null} fell={null} miss={false} />
-          ))}
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** The rules, on the TV before play starts. */
+function Rules({ s }: { s: PossessionPublic }) {
+  return (
+    <div className="relative flex h-full flex-col items-center justify-center gap-[4vh] px-[8vw]">
+      <div className="text-center">
+        <p className="tp-shimmer bg-clip-text text-[4.4vw] leading-none font-black text-transparent" style={NEON_TEXT}>
+          قوانين الاستحواذ
+        </p>
+      </div>
+      <ol className="flex w-full max-w-[76vw] flex-col gap-[1.6vh]">
+        {possessionRules(s.answerSec).map((r, i) => (
+          <li key={i} className="tv-rise flex items-center gap-[1.4vw] rounded-[1vw] px-[1.8vw] py-[1.8vh]" style={{ animationDelay: `${0.1 + i * 0.1}s`, ...glass(`${SAND}88`) }}>
+            <span className="flex size-[3.2vw] shrink-0 items-center justify-center rounded-[0.6vw] text-[1.8vw] font-black text-[#1a1309]" style={{ background: SAND }}>
+              {i + 1}
+            </span>
+            <span className="text-[2.1vw] leading-snug font-bold">{r}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

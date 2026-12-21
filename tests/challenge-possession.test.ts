@@ -26,7 +26,7 @@ const err = (s: PossessionState, a: PossessionAction) => {
   return r.ok ? null : r.error;
 };
 const q = { id: "q1", text: "عاصمة عمان؟", answer: "مسقط", notes: "سري" };
-const started = () => run(initPossession(), { type: "configure", lineup: [["a1", "a2", "a3"], ["b1", "b2", "b3"]] }, { type: "start" });
+const started = () => run(initPossession(), { type: "configure", lineup: [["a1", "a2", "a3"], ["b1", "b2", "b3"]] }, { type: "start" }, { type: "rules", show: false });
 const open = (s = started()) => run(s, { type: "load", question: q }, { type: "open-buzzers" });
 /** One full question: `who` buzzes, is right and marks himself. */
 const markSelf = (s: PossessionState, who: string) => run(open(s), { type: "buzz", playerId: who }, { type: "judge", correct: true }, { type: "claim", kind: "self" }, { type: "next-question" });
@@ -36,6 +36,16 @@ describe("الاستحواذ", () => {
     const s = run(initPossession());
     expect(err(s, { type: "configure", lineup: [["a1", "a2", "a3", "b1"], []] })).toBeTruthy();
     expect(err(s, { type: "start" })).toBeTruthy();
+  });
+
+  it("starts on the rules screen; play waits until the host begins", () => {
+    const s = run(initPossession(), { type: "configure", lineup: [["a1"], ["b1"]] }, { type: "start" });
+    expect(s.briefing).toBe(true);
+    expect(possessionPublic(s, players).briefing).toBe(true);
+    expect(err(s, { type: "load", question: q })).toBeTruthy();
+    const go = run(s, { type: "rules", show: false }, { type: "load", question: q });
+    expect(go.stage).toBe("ready");
+    expect(err(open(started()), { type: "rules", show: true })).toBeTruthy();
   });
 
   it("the first buzz answers and starts the timer", () => {

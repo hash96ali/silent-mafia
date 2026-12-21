@@ -2,7 +2,7 @@
 
 import { ArrowRight, Ban, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, X, Zap } from "lucide-react";
 import { useState } from "react";
-import { canBuzz, isBanned } from "../../features/possession/logic";
+import { canBuzz, isBanned, possessionRules } from "../../features/possession/logic";
 import { POSSESSION_TEAM_MAX, type PossessionAction, type PossessionState } from "../../features/possession/types";
 import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
@@ -211,8 +211,31 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
   const name = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? "لاعب";
   const open = s.stage === "ready" || s.stage === "buzzing" || s.stage === "answering";
 
+  if (s.briefing)
+    return (
+      <Card title="القوانين على الشاشة">
+        <ol className="flex flex-col gap-2">
+          {possessionRules(s.answerSec).map((r, i) => (
+            <li key={i} className="flex gap-2 text-white">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-amber-200/80 text-sm font-black text-black">{i + 1}</span>
+              {r}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm text-neutral-400">اقرأ القوانين بصوت عالي، وجاوب على أي سؤال قبل البداية.</p>
+        <Btn tone="primary" className="mt-4 w-full py-4 text-lg" disabled={paused} onClick={() => go({ type: "rules", show: false })}>
+          <Play className="size-5" /> الكل فاهم، ابدأ اللعب
+        </Btn>
+      </Card>
+    );
+
   return (
     <>
+      {(s.stage === "load" || s.stage === "done" || (s.stage === "ready" && !s.questionShown)) && (
+        <Btn className="self-start" disabled={paused} onClick={() => go({ type: "rules", show: true })}>
+          <Eye className="size-4" /> اعرض القوانين على الشاشة
+        </Btn>
+      )}
       {(s.stage === "load" || s.stage === "ready") && !paused && <QuestionPicker view={view} s={s} go={go} />}
 
       {s.question && (

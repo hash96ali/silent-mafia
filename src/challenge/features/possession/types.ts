@@ -60,6 +60,8 @@ export type PossessionState = {
   lastClaim: PossessionClaim | null;
   winner: TeamIndex | null;
   usedQuestionIds: string[];
+  /** The rules are on the TV; play waits until the host begins. */
+  briefing?: boolean;
   /** Players barred from answering, each for one question (by round number). */
   bans?: { playerId: string; round: number }[];
 };
@@ -87,12 +89,16 @@ export type PossessionAction =
   | { type: "ban"; playerId: string }
   | { type: "unban"; playerId: string }
   /** Cheating: take the player's mark away. */
-  | { type: "strip"; playerId: string };
+  | { type: "strip"; playerId: string }
+  /** Show or hide the rules on the TV. */
+  | { type: "rules"; show: boolean };
 
 export type PossessionSlot = { id: string; name: string; marked: boolean; banned: boolean };
 
 export type PossessionPublic = {
   status: GameStatus;
+  briefing: boolean;
+  answerSec: number;
   round: number;
   scores: [number, number];
   /** The players per team, in lineup order, with their marks. */
