@@ -223,7 +223,14 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
           ))}
         </ol>
         <p className="mt-3 text-sm text-neutral-400">اقرأ القوانين بصوت عالي، وجاوب على أي سؤال قبل البداية.</p>
-        <Btn tone="primary" className="mt-4 w-full py-4 text-lg" disabled={paused} onClick={() => go({ type: "rules", show: false })}>
+        <Btn tone="primary" className="mt-4 w-full py-4 text-lg" disabled={paused} onClick={() => {
+          go({ type: "rules", show: false });
+          // Starting play draws the first question too.
+          if (s.stage === "load" && !s.question) {
+            const act = drawAction(view, s);
+            if (act) go(act);
+          }
+        }}>
           <Play className="size-5" /> الكل فاهم، ابدأ اللعب
         </Btn>
       </Card>
@@ -310,7 +317,12 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
           <p className="text-xl font-bold text-white">
             {!s.lastClaim ? "أُلغي السؤال بدون علامة" : s.lastClaim.kind === "self" ? `${name(s.lastClaim.by)} أخذ علامة خضراء` : `${name(s.lastClaim.by)} سحب علامة ${name(s.lastClaim.from)}`}
           </p>
-          <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={paused} onClick={() => go({ type: "next-question" })}>
+          <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={paused} onClick={() => {
+                go({ type: "next-question" });
+                // The next question is drawn straight away.
+                const act = false ? null : drawAction(view, { ...s, question: null, usedQuestionIds: s.question?.id ? [...(s.usedQuestionIds ?? []), s.question.id] : s.usedQuestionIds });
+                if (act) go(act);
+              }}>
             السؤال التالي
           </Btn>
         </Card>
@@ -347,6 +359,16 @@ function Reward({ view, s, go }: { view: HostView; s: PossessionState; go: Go })
   );
 }
 
+/** A load action for a random bank question not played yet this game (else any but the current one). */
+function drawAction(view: HostView, s: PossessionState): PossessionAction | null {
+  const usedIds = new Set(s.usedQuestionIds ?? []);
+  const bank = view.content.filter((q) => q.game === "possession");
+  const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
+  const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
+  const q = from[Math.floor(Math.random() * from.length)];
+  return q ? ({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } }) : null;
+}
+
 function QuestionPicker({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) {
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState("");
@@ -355,9 +377,8 @@ function QuestionPicker({ view, s, go }: { view: HostView; s: PossessionState; g
   // A random question not played yet this game (the current one counts as played).
   const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
   const draw = () => {
-    const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
-    const q = from[Math.floor(Math.random() * from.length)];
-    if (q) go({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } });
+    const act = drawAction(view, s);
+    if (act) go(act);
   };
   return (
     <Card title={`السؤال ${s.round}`}>

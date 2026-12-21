@@ -156,7 +156,14 @@ function Play_({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
           ))}
         </ol>
         <p className="mt-3 text-sm text-neutral-400">اقرأ القوانين بصوت عالي، وجاوب على أي سؤال قبل البداية.</p>
-        <Btn tone="primary" className="mt-4 w-full py-4 text-lg" disabled={paused} onClick={() => go({ type: "rules", show: false })}>
+        <Btn tone="primary" className="mt-4 w-full py-4 text-lg" disabled={paused} onClick={() => {
+          go({ type: "rules", show: false });
+          // Starting play draws the first question too.
+          if (s.stage === "load" && !s.question) {
+            const act = drawAction(view, s);
+            if (act) go(act);
+          }
+        }}>
           <Play className="size-5" /> الكل فاهم، ابدأ اللعب
         </Btn>
       </Card>
@@ -243,7 +250,12 @@ function Play_({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
           </ol>
 
           {s.stage === "done" && (
-            <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={paused} onClick={() => go({ type: "next-question" })}>
+            <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={paused} onClick={() => {
+                go({ type: "next-question" });
+                // The next question is drawn straight away.
+                const act = s.round >= s.totalQuestions ? null : drawAction(view, { ...s, question: null, usedQuestionIds: s.question?.id ? [...(s.usedQuestionIds ?? []), s.question.id] : s.usedQuestionIds });
+                if (act) go(act);
+              }}>
               {s.round >= s.totalQuestions ? "اعرض النتيجة النهائية" : `السؤال ${s.round + 1}`}
             </Btn>
           )}
@@ -251,6 +263,16 @@ function Play_({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
       )}
     </>
   );
+}
+
+/** A load action for a random bank question not played yet this game (else any but the current one). */
+function drawAction(view: HostView, s: Top10State): Top10Action | null {
+  const usedIds = new Set(s.usedQuestionIds ?? []);
+  const bank = view.content.filter((q) => q.game === "top10" && (q.items?.length ?? 0) === TOP10_SIZE);
+  const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
+  const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
+  const q = from[Math.floor(Math.random() * from.length)];
+  return q ? ({ type: "load", question: { id: q.id, text: q.text, answers: q.items ?? [], notes: q.notes } }) : null;
 }
 
 function QuestionPicker({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
@@ -262,9 +284,8 @@ function QuestionPicker({ view, s, go }: { view: HostView; s: Top10State; go: Go
   const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
   const typed = lines.split("\n").map((x) => x.trim()).filter(Boolean);
   const draw = () => {
-    const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
-    const q = from[Math.floor(Math.random() * from.length)];
-    if (q) go({ type: "load", question: { id: q.id, text: q.text, answers: q.items ?? [], notes: q.notes } });
+    const act = drawAction(view, s);
+    if (act) go(act);
   };
   return (
     <Card title={`السؤال ${s.round}`}>
