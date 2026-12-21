@@ -4,7 +4,7 @@ import { Check, Gavel, Landmark, Lock, Mic, Pause } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { FootballPublic, FootballSubPublic } from "../../features/football/public";
 import { SUB_NAMES } from "../../features/football/types";
-import type { PublicView, TeamIndex, Timer } from "../../shared/types";
+import { LEVEL_NAMES, LEVELS, type Level, type PublicView, type TeamIndex, type Timer } from "../../shared/types";
 import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
 import { BANK_QUESTIONS } from "../../features/football/logic";
@@ -80,7 +80,10 @@ function ScoreBug({ view, s, cur }: { view: PublicView; s: FootballPublic; cur: 
     <header className="flex items-stretch justify-center px-[3vw] pt-[3vh]">
       <TeamSide view={view} s={s} team={0} active={active === 0} />
       <div className="relative z-10 -mx-[1vw] flex min-w-[24vw] flex-col items-center justify-center px-[3vw] py-[1.2vh] text-center" style={{ background: `linear-gradient(180deg, ${ROYAL}, #1a44c4)`, clipPath: "polygon(6% 0, 94% 0, 100% 100%, 0 100%)" }}>
-        <p className="text-[1vw] font-bold tracking-[0.2em] text-blue-100/90"><bdi dir="ltr">90+</bdi></p>
+        <p className="text-[1vw] font-bold tracking-[0.2em] text-blue-100/90">
+          <bdi dir="ltr">90+</bdi>
+          {s.level && s.status !== "setup" && <span className="tracking-normal"> · <span style={{ color: LEVEL_COLORS[s.level] }}>{LEVEL_NAMES[s.level]}</span></span>}
+        </p>
         <p className="flex items-center gap-[0.6vw] text-[2.2vw] leading-tight font-black">
           {Icon && <Icon className="size-[2vw]" />}
           {cur ? SUB_NAMES[cur.id] : s.status === "setup" ? "قبل البداية" : "استراحة"}
@@ -124,10 +127,51 @@ function Intro({ s }: { s: FootballPublic }) {
         <div className="absolute inset-0 -skew-x-12" style={{ background: `linear-gradient(90deg, transparent, ${ROYAL} 15%, #1a44c4 85%, transparent)` }} />
         <h1 className="relative text-[6vw] leading-tight font-black"><bdi dir="ltr">90+</bdi></h1>
       </div>
+      <Levels picked={s.level} />
       <p className="text-[1.6vw] font-bold text-blue-200">{s.selected.length} فقرات الليلة</p>
       <SubGrid ids={s.selected.map((x) => x.id)} done={[]} />
       <p className="tv-pulse text-[1.5vw] text-blue-200/70">بانتظار المقدّم…</p>
     </>
+  );
+}
+
+const LEVEL_COLORS: Record<Level, string> = { easy: "#22c55e", medium: "#facc15", hard: "#f97316", insane: "#ef4444" };
+
+/** The four levels before kick-off: the players choose, the host taps it in, and the choice lights up. */
+function Levels({ picked }: { picked: Level | null }) {
+  return (
+    <div className="flex flex-col items-center gap-[1.6vh]">
+      <p className="text-[2vw] font-black">{picked ? "المستوى" : "اختاروا المستوى"}</p>
+      <div className="grid grid-cols-4 gap-[1.4vw]">
+        {LEVELS.map((lv, i) => {
+          const on = picked === lv;
+          const dim = picked !== null && !on;
+          const c = LEVEL_COLORS[lv];
+          return (
+            <div key={lv} className="tv-rise" style={{ animationDelay: `${i * 0.08}s` }}>
+            <div
+              className={`flex min-w-[16vw] flex-col items-center gap-[1vh] rounded-[0.6vw] px-[2vw] py-[2vh] transition-all duration-500 ${on ? "scale-110" : ""}`}
+              style={{
+                background: on ? `${c}33` : "#0d1f52",
+                borderTop: `0.5vh solid ${c}`,
+                boxShadow: on ? `0 0 0 3px ${c}, 0 0 50px ${c}88` : "none",
+                opacity: dim ? 0.35 : 1,
+              }}
+            >
+              <span className="flex items-end gap-[0.3vw]">
+                {LEVELS.map((_, b) => (
+                  <span key={b} className="w-[0.7vw] rounded-sm" style={{ height: `${1.2 + b * 0.8}vh`, background: b <= i ? c : "#ffffff22" }} />
+                ))}
+              </span>
+              <span className="text-[2.8vw] leading-tight font-black" style={{ color: on ? "#fff" : c }}>
+                {LEVEL_NAMES[lv]}
+              </span>
+            </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

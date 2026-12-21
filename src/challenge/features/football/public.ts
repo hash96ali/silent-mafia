@@ -1,4 +1,4 @@
-import type { GameStatus, Player, TeamIndex, Timer } from "../../shared/types";
+import type { GameStatus, Level, Player, TeamIndex, Timer } from "../../shared/types";
 import { actingTeam, bankTeam, bankTurns, subTotal } from "./logic";
 import type { FootballState, Playback, SubId } from "./types";
 
@@ -29,6 +29,8 @@ export type FootballPublic = {
   lastAward: FootballState["lastAward"];
   /** Points per round type; shown on the final results. */
   bySub: Partial<Record<SubId, [number, number]>>;
+  /** The match's level; the TV shows all four before the start so the players can choose. */
+  level: Level | null;
 };
 
 export function footballPublic(s: FootballState, players: Player[]): FootballPublic {
@@ -43,6 +45,7 @@ export function footballPublic(s: FootballState, players: Player[]): FootballPub
     briefing: !!s.briefing && !!s.current,
     lastAward: s.lastAward,
     bySub: s.bySub ?? {},
+    level: s.level ?? null,
   };
 }
 

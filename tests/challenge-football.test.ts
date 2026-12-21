@@ -497,3 +497,12 @@ describe("levels", () => {
     expect(LEVEL_NAMES.insane).toBe("فل حنكه");
   });
 });
+
+describe("levels on the TV", () => {
+  it("sends the picked level to the display", () => {
+    let s = run(initFootball(), { type: "configure", selected: ["habd"], lineup: [["a1", "a2"], ["b1", "b2"]] });
+    expect(footballPublic(s, players).level).toBeNull();
+    s = run(s, { type: "configure", level: "hard" });
+    expect(footballPublic(s, players).level).toBe("hard");
+  });
+});
