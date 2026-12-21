@@ -1,6 +1,7 @@
 "use client";
 
 import { Pause, Trophy, X } from "lucide-react";
+import { top10Rules } from "../../features/top10/logic";
 import type { Top10Public } from "../../features/top10/types";
 import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
@@ -23,6 +24,8 @@ export function Top10Display({ view, state: s, offset }: { view: PublicView; sta
     <div className="tp-bg absolute inset-0 overflow-hidden">
       {s.status === "finished" ? (
         <Final view={view} s={s} />
+      ) : s.briefing ? (
+        <Rules s={s} />
       ) : (
         <div className="relative flex h-full flex-col">
           <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-[2vw] px-[3vw] pt-[3.4vh]">
@@ -154,6 +157,25 @@ function Ring({ sec, total, color }: { sec: number; total: number; color: string
         <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />
       </svg>
       <span className={`absolute inset-0 flex items-center justify-center text-[3.6vh] font-black tabular-nums ${danger ? "text-rose-300" : "text-white"}`}>{fmtTime(sec)}</span>
+    </div>
+  );
+}
+
+/** The rules, on the TV before play starts. */
+function Rules({ s }: { s: Top10Public }) {
+  return (
+    <div className="relative flex h-full flex-col items-center justify-center gap-[4vh] px-[8vw]">
+      <p className="tp-shimmer bg-clip-text text-[4.4vw] leading-none font-black text-transparent" style={NEON_TEXT}>
+        قوانين توب 10
+      </p>
+      <ol className="flex w-full max-w-[76vw] flex-col gap-[1.6vh]">
+        {top10Rules(s.totalQuestions, s.turnSec).map((r, i) => (
+          <li key={i} className="tp-bar tv-rise flex items-center gap-[1.4vw] rounded-[1vw] px-[1.4vw] py-[1.6vh]" style={{ animationDelay: `${0.1 + i * 0.1}s` }}>
+            <span className="tp-orb flex size-[3.4vw] shrink-0 items-center justify-center rounded-full text-[1.9vw] font-black text-[#03140c]">{i + 1}</span>
+            <span className="text-[2.1vw] leading-snug font-bold">{r}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

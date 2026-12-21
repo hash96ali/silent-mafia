@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initTop10, reduceTop10, resetTop10, starterOf, top10Deadline, top10Public, top10Restored } from "@/challenge/features/top10/logic";
+import { initTop10, reduceTop10, resetTop10, starterOf, top10Deadline, top10Public, top10Restored, top10Rules } from "@/challenge/features/top10/logic";
 import type { Top10Action, Top10State } from "@/challenge/features/top10/types";
 
 let now = 1000;
@@ -13,7 +13,7 @@ function run(s: Top10State, ...actions: Top10Action[]): Top10State {
 }
 const answers = ["أ1", "أ2", "أ3", "أ4", "أ5", "أ6", "أ7", "أ8", "أ9", "أ10"];
 const q = { id: "q1", text: "أكثر الدول سكانًا؟", answers, notes: "سري" };
-const started = (total = 2) => run(initTop10(), { type: "configure", totalQuestions: total, turnSec: 20 }, { type: "start" });
+const started = (total = 2) => run(initTop10(), { type: "configure", totalQuestions: total, turnSec: 20 }, { type: "start" }, { type: "rules", show: false });
 const live = (total = 2) => run(started(total), { type: "load", question: q }, { type: "show-question" });
 
 describe("توب 10", () => {
@@ -99,6 +99,27 @@ describe("توب 10", () => {
     expect(s.totalQuestions).toBe(4);
     expect(s.turnSec).toBe(20);
     expect(s.scores).toEqual([0, 0]);
+  });
+});
+
+describe("توب 10 rules", () => {
+  it("the rules show on the TV at the start and hold play until the host begins", () => {
+    let s = run(initTop10(), { type: "configure", totalQuestions: 3, turnSec: 25 }, { type: "start" });
+    expect(top10Public(s).briefing).toBe(true);
+    expect(top10Public(s).turnSec).toBe(25);
+    expect(reduceTop10(s, { type: "load", question: q }, { now }).ok).toBe(false);
+    s = run(s, { type: "rules", show: false }, { type: "load", question: q });
+    expect(top10Public(s).briefing).toBe(false);
+    // Again between questions, never while a turn is in play.
+    expect(run(s, { type: "rules", show: true }).briefing).toBe(true);
+    s = run(s, { type: "show-question" });
+    expect(reduceTop10(s, { type: "rules", show: true }, { now }).ok).toBe(false);
+  });
+
+  it("the rules list the host's numbers", () => {
+    const r = top10Rules(4, 45).join(" ");
+    expect(r).toContain("45");
+    expect(r).toContain("4");
   });
 });
 

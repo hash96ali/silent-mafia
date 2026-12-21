@@ -2,6 +2,7 @@
 
 import { ArrowRight, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, X } from "lucide-react";
 import { useState } from "react";
+import { top10Rules } from "../../features/top10/logic";
 import { TOP10_SIZE, type Top10Action, type Top10State } from "../../features/top10/types";
 import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
@@ -108,12 +109,7 @@ function Setup({ s, go }: { s: Top10State; go: Go }) {
           <input className={field} type="number" min={5} max={300} value={sec} onChange={(e) => setSec(e.target.value)} onBlur={() => go({ type: "configure", turnSec: Number(sec) })} />
         </label>
       </div>
-      <ul className="mt-4 flex list-disc flex-col gap-1 ps-5 text-sm text-neutral-400">
-        <li>كل سؤال له عشر إجابات مرتبة، والإجابة نقاطها رقم ترتيبها (رقم 10 = 10 نقاط).</li>
-        <li>الفريقين بالدور، إجابة وحدة لكل دور، صح أو غلط.</li>
-        <li>الغلط أو انتهاء الوقت: بدون نقاط والدور ينتقل.</li>
-        <li>السؤال الأول يبدأه الفريق الأول، والثاني يبدأه الفريق الثاني، وهكذا.</li>
-      </ul>
+      <p className="mt-4 text-sm text-neutral-400">لما تبدأ، تطلع القوانين على الشاشة أول شي.</p>
       <Btn tone="primary" className="mt-4 w-full py-3 text-base" onClick={() => go({ type: "start" })}>
         <Play className="size-5" /> ابدأ توب 10
       </Btn>
@@ -148,8 +144,31 @@ function Play_({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
   const turnTeam = view.teams[s.turn];
   const j = s.lastJudgement;
 
+  if (s.briefing)
+    return (
+      <Card title="القوانين على الشاشة">
+        <ol className="flex flex-col gap-2">
+          {top10Rules(s.totalQuestions, s.turnSec).map((r, i) => (
+            <li key={i} className="flex gap-2 text-white">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-300/80 text-sm font-black text-black">{i + 1}</span>
+              {r}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm text-neutral-400">اقرأ القوانين بصوت عالي، وجاوب على أي سؤال قبل البداية.</p>
+        <Btn tone="primary" className="mt-4 w-full py-4 text-lg" disabled={paused} onClick={() => go({ type: "rules", show: false })}>
+          <Play className="size-5" /> الكل فاهم، ابدأ اللعب
+        </Btn>
+      </Card>
+    );
+
   return (
     <>
+      {s.stage !== "playing" && (
+        <Btn className="self-start" disabled={paused} onClick={() => go({ type: "rules", show: true })}>
+          <Eye className="size-4" /> اعرض القوانين على الشاشة
+        </Btn>
+      )}
       {(s.stage === "load" || s.stage === "ready") && !paused && <QuestionPicker view={view} s={s} go={go} />}
 
       {s.question && (

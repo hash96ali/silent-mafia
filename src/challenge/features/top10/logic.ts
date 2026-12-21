@@ -4,6 +4,18 @@ import { TOP10_SIZE, type Top10Action, type Top10Public, type Top10State } from 
 
 export const TOP10_DEFAULTS = { totalQuestions: 5, turnSec: 30 };
 
+/** The rules as read out before play (TV and host panel). */
+export function top10Rules(totalQuestions: number, turnSec: number): string[] {
+  return [
+    "كل سؤال له عشر إجابات مرتبة.",
+    "نقاط الإجابة رقم ترتيبها: رقم \u20661\u2069 بنقطة، ورقم \u206610\u2069 بعشر نقاط.",
+    "الفريقين بالدور، إجابة وحدة لكل دور.",
+    `الجواب الغلط أو خلص الوقت (\u2066${turnSec}\u2069 ثانية): بدون نقاط والدور ينتقل.`,
+    "السؤال الأول يبدأه الفريق الأول، والثاني يبدأه الفريق الثاني، وهكذا.",
+    `بعد ${totalQuestions === 1 ? "سؤال واحد" : totalQuestions === 2 ? "سؤالين" : `\u2066${totalQuestions}\u2069 ${totalQuestions <= 10 ? "أسئلة" : "سؤال"}`}، الأكثر نقاط يفوز.`,
+  ];
+}
+
 const empty = <T,>(v: T): T[] => Array.from({ length: TOP10_SIZE }, () => v);
 
 export function initTop10(): Top10State {
@@ -79,7 +91,7 @@ export function reduceTop10(s: Top10State, a: Top10Action, ctx: Top10Ctx): Resul
     }
     case "start":
       if (s.status !== "setup") return fail("اللعبة بدأت بالفعل.");
-      return { ok: true, state: { ...s, status: "playing", round: 1, stage: "load", turn: starterOf(1), history: [{ at: now, round: 1, text: "بدأت توب 10: السؤال 1" }] } };
+      return { ok: true, state: { ...s, status: "playing", round: 1, stage: "load", turn: starterOf(1), briefing: true, history: [{ at: now, round: 1, text: "بدأت توب 10: السؤال 1" }] } };
     case "pause":
       if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
       return { ok: true, state: { ...s, status: "paused", timer: pauseTimer(s.timer, now) } };
@@ -93,6 +105,12 @@ export function reduceTop10(s: Top10State, a: Top10Action, ctx: Top10Ctx): Resul
 
   if (s.status === "paused") return fail("اللعبة متوقفة مؤقتًا.");
   if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
+
+  if (a.type === "rules") {
+    if (a.show && s.stage === "playing") return fail("اعرض القوانين بين الأسئلة.");
+    return { ok: true, state: { ...s, briefing: !!a.show } };
+  }
+  if (s.briefing && a.type !== "timer") return fail("القوانين على الشاشة. ابدأ اللعب أولًا.");
 
   switch (a.type) {
     case "load": {
@@ -188,5 +206,7 @@ export function top10Public(s: Top10State): Top10Public {
     turn: s.turn,
     lastJudgement: s.lastJudgement,
     timer: s.timer,
+    turnSec: s.turnSec,
+    briefing: s.status === "playing" && !!s.briefing,
   };
 }

@@ -46,6 +46,8 @@ export type Top10State = {
   turns: number;
   lastJudgement: Top10Judgement | null;
   usedQuestionIds: string[];
+  /** The rules are on the TV; play waits until the host begins. */
+  briefing?: boolean;
 };
 
 export type Top10Action =
@@ -61,7 +63,9 @@ export type Top10Action =
   | { type: "time-up"; turns: number }
   | { type: "end-question" }
   | { type: "next-question" }
-  | { type: "timer"; op: "start" | "pause" | "reset" };
+  | { type: "timer"; op: "start" | "pause" | "reset" }
+  /** Show or hide the rules on the TV. */
+  | { type: "rules"; show: boolean };
 
 export type Top10Public = {
   status: GameStatus;
@@ -75,4 +79,6 @@ export type Top10Public = {
   turn: TeamIndex;
   lastJudgement: Top10Judgement | null;
   timer: Timer;
+  turnSec: number;
+  briefing: boolean;
 };
