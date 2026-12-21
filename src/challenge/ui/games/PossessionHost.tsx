@@ -14,10 +14,10 @@ type Go = (a: PossessionAction) => void;
 
 /** الاستحواذ's own colours for the host panel's buttons. */
 export const POSSESSION_VARS = {
-  "--acc-1": "#86efac",
-  "--acc-2": "#16a34a",
-  "--acc-ink": "#ffffff",
-  "--acc-glow": "rgb(34 197 94 / 0.4)",
+  "--acc-1": "#f3e4c2",
+  "--acc-2": "#c9a66b",
+  "--acc-ink": "#1a1309",
+  "--acc-glow": "rgb(214 184 128 / 0.4)",
 } as React.CSSProperties;
 
 const other = (t: TeamIndex): TeamIndex => (t === 0 ? 1 : 0);
@@ -33,7 +33,7 @@ export function PossessionHost({ view, run, offset, onBack }: { view: HostView; 
         <Btn onClick={onBack}>
           <ArrowRight className="size-4" /> الألعاب
         </Btn>
-        <h2 className="bg-gradient-to-l from-green-300 via-emerald-200 to-lime-300 bg-clip-text text-2xl font-black text-transparent">الاستحواذ</h2>
+        <h2 className="bg-gradient-to-l from-amber-100 via-stone-200 to-amber-200 bg-clip-text text-2xl font-black text-transparent">الاستحواذ</h2>
         <StatusPill s={s} />
         <div className="ms-auto flex flex-wrap gap-2">
           <Btn tone={onScreen ? "ghost" : "primary"} disabled={onScreen} onClick={() => run({ type: "display:show", game: "possession" })}>
@@ -93,7 +93,7 @@ export function PossessionHost({ view, run, offset, onBack }: { view: HostView; 
 
 function StatusPill({ s }: { s: PossessionState }) {
   const label = { setup: "الإعداد", playing: `السؤال ${s.round}`, paused: "متوقفة مؤقتًا", finished: "انتهت" }[s.status];
-  return <span className="rounded-full bg-green-500/15 px-3 py-1 text-sm text-green-100">{label}</span>;
+  return <span className="rounded-full bg-amber-200/15 px-3 py-1 text-sm text-amber-100">{label}</span>;
 }
 
 function Setup({ view, go }: { view: HostView; go: Go }) {
@@ -140,7 +140,7 @@ function Setup({ view, go }: { view: HostView; go: Go }) {
                   const on = s.lineup[t].includes(p.id);
                   return (
                     <label key={p.id} className={`flex items-center gap-2 py-1 text-sm ${!on && s.lineup[t].length >= POSSESSION_TEAM_MAX ? "opacity-40" : ""}`}>
-                      <input type="checkbox" className="size-4 accent-green-500" checked={on} disabled={!on && s.lineup[t].length >= POSSESSION_TEAM_MAX} onChange={() => toggle(t, p.id)} />
+                      <input type="checkbox" className="size-4 accent-amber-300" checked={on} disabled={!on && s.lineup[t].length >= POSSESSION_TEAM_MAX} onChange={() => toggle(t, p.id)} />
                       {p.name}
                     </label>
                   );
@@ -247,7 +247,7 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
 
       {s.stage === "buzzing" && (
         <Card title={s.phase === "steal" && s.stealTeam !== null ? `السؤال عند ${view.teams[s.stealTeam].name}` : s.phase === "all" ? "الأزرار مفتوحة للكل" : "الأزرار مفتوحة"}>
-          <p className="mb-3 animate-pulse text-green-300">بانتظار أول لاعب يضغط…</p>
+          <p className="mb-3 animate-pulse text-amber-200">بانتظار أول لاعب يضغط…</p>
           <p className="mb-2 text-xs text-neutral-500">إذا جوال لاعب غير متصل، اختر اللاعب اللي سبق:</p>
           <div className="grid grid-cols-2 gap-2">
             {([0, 1] as TeamIndex[]).map((t) => (
@@ -339,7 +339,7 @@ function QuestionPicker({ view, s, go }: { view: HostView; s: PossessionState; g
               <button
                 type="button"
                 onClick={() => go({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } })}
-                className={`w-full rounded-xl border px-3 py-2 text-start text-sm transition hover:border-green-400/60 ${s.question?.id === q.id ? "border-green-400 bg-green-400/10" : "border-white/5 bg-black/20"} ${usedIds.has(q.id) ? "opacity-50" : ""}`}
+                className={`w-full rounded-xl border px-3 py-2 text-start text-sm transition hover:border-amber-200/60 ${s.question?.id === q.id ? "border-amber-200 bg-amber-200/10" : "border-white/5 bg-black/20"} ${usedIds.has(q.id) ? "opacity-50" : ""}`}
               >
                 <span className="text-white">{q.text}</span>
                 {q.answer && <span className="ms-2 text-emerald-300/80">← {q.answer}</span>}

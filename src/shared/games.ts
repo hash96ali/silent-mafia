@@ -74,7 +74,7 @@ export const GAMES: GameEntry[] = [
     description: "زر لكل لاعب، والجواب الصح يعطيك علامة خضراء أو يسحبها من الخصم.",
     players: "فريقان · ٣ لاعبين لكل فريق",
     href: "/host?game=possession",
-    glow: "16 185 129",
+    glow: "230 207 159",
     icon: "possession",
   },
 ];

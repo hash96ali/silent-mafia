@@ -7,8 +7,10 @@ import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
 
 const GREEN = "#4ade80";
-const NEON_TEXT = { backgroundImage: "linear-gradient(90deg, #86efac, #22c55e, #bbf7d0, #22c55e, #86efac)", filter: "drop-shadow(0 0 1.6vh rgb(34 197 94 / 0.6))" };
-const glass = (rim: string) => ({ background: "rgb(2 14 8 / 0.85)", border: `0.2vw solid ${rim}`, boxShadow: `0 0 4vh ${rim}77, inset 0 0 3vh ${rim}22` });
+/** The game's own colour: pale sandstorm. Green stays for the flags (the marks). */
+const SAND = "#e6cf9f";
+const NEON_TEXT = { backgroundImage: "linear-gradient(90deg, #f3e4c2, #c9a66b, #fbf3df, #c9a66b, #f3e4c2)", filter: "drop-shadow(0 0 1.6vh rgb(214 184 128 / 0.55))" };
+const glass = (rim: string) => ({ background: "rgb(16 12 7 / 0.85)", border: `0.2vw solid ${rim}`, boxShadow: `0 0 4vh ${rim}77, inset 0 0 3vh ${rim}22` });
 
 type Slot = PossessionPublic["lineup"][number][number];
 
@@ -32,10 +34,10 @@ export function PossessionDisplay({ view, state: s, offset }: { view: PublicView
 
           <div className="flex h-[22vh] flex-col items-center justify-center gap-[1.4vh] px-[10vw]">
             {s.question && (
-              <div key={s.question} className="tv-rise w-full rounded-[2vw] px-[3vw] py-[2.4vh] text-center" style={glass("#22c55e")}>
+              <div key={s.question} className="tv-rise w-full rounded-[2vw] px-[3vw] py-[2.4vh] text-center" style={glass(SAND)}>
                 <p className="text-[2.7vw] leading-snug font-black">{s.question}</p>
                 {s.answer && (
-                  <p className="tv-rise mt-[1vh] text-[2.2vw] font-black" style={{ color: GREEN, textShadow: `0 0 2vh ${GREEN}` }}>
+                  <p className="tv-rise mt-[1vh] text-[2.2vw] font-black" style={{ color: SAND, textShadow: `0 0 2vh ${SAND}` }}>
                     {s.answer}
                   </p>
                 )}
@@ -45,7 +47,7 @@ export function PossessionDisplay({ view, state: s, offset }: { view: PublicView
 
           <div className="relative flex flex-1 items-end justify-center gap-[3vw] pb-[7vh]">
             {/* Light pooling on the arena floor. */}
-            <div className="pointer-events-none absolute bottom-[3vh] left-1/2 h-[16vh] w-[86vw] -translate-x-1/2 rounded-[50%] bg-green-500/20 blur-[5vh]" aria-hidden />
+            <div className="pointer-events-none absolute bottom-[3vh] left-1/2 h-[16vh] w-[86vw] -translate-x-1/2 rounded-[50%] bg-amber-200/15 blur-[5vh]" aria-hidden />
             <Side view={view} s={s} team={0} claim={claim} miss={miss?.playerId ?? null} />
             <Core view={view} s={s} now={now} />
             <Side view={view} s={s} team={1} claim={claim} miss={miss?.playerId ?? null} />
@@ -54,7 +56,7 @@ export function PossessionDisplay({ view, state: s, offset }: { view: PublicView
       )}
 
       {s.status === "paused" && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#020a06]/85">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#0c0905]/85">
           <Pause className="size-[8vw]" />
           <p className="text-[4vw] font-black">متوقفة مؤقتًا</p>
         </div>
@@ -102,9 +104,9 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
       <svg viewBox="0 0 120 260" className={`h-[40vh] w-auto transition-opacity duration-500 ${turn ? "ps-turn" : ""} ${p.banned ? "opacity-35" : ""}`} style={turn ? undefined : { filter: `drop-shadow(0 0 1.6vh ${p.marked ? GREEN + "99" : color + "55"})` }}>
         <defs>
           <linearGradient id={`stone-${p.id}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#0b1a13" />
-            <stop offset="0.45" stopColor="#1d3328" />
-            <stop offset="1" stopColor="#07110c" />
+            <stop offset="0" stopColor="#17120b" />
+            <stop offset="0.45" stopColor="#2e2619" />
+            <stop offset="1" stopColor="#0d0a06" />
           </linearGradient>
           <linearGradient id={`flag-${p.id}`} x1="0" x2="1" y1="0" y2="1">
             <stop offset="0" stopColor="#dcfce7" />
@@ -134,12 +136,12 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
         <path d="M24 150 H96 L104 252 H16 Z" fill={`url(#stone-${p.id})`} stroke={color} strokeWidth="2.5" />
         <path d="M20 200 H100" stroke={color} strokeOpacity="0.35" strokeWidth="2" />
         {/* Window: glows green once captured */}
-        <path d="M50 214 v-22 a10 10 0 0 1 20 0 v22 Z" fill={p.marked ? "#4ade80" : "#020604"} stroke={color} strokeWidth="2" style={p.marked ? { filter: "drop-shadow(0 0 6px #4ade80)" } : undefined} />
+        <path d="M50 214 v-22 a10 10 0 0 1 20 0 v22 Z" fill={p.marked ? "#4ade80" : "#060402"} stroke={color} strokeWidth="2" style={p.marked ? { filter: "drop-shadow(0 0 6px #4ade80)" } : undefined} />
         <rect x="12" y="248" width="96" height="10" rx="3" fill={color} opacity="0.9" />
       </svg>
       <span
         className="mt-[1vh] min-w-[10vw] rounded-[0.9vw] px-[1vw] py-[0.6vh] text-center text-[1.9vw] leading-tight font-black transition-colors duration-300"
-        style={turn ? { background: color, color: "#04100a", boxShadow: `0 0 4vh ${color}` } : { background: "rgb(2 12 7 / 0.85)", border: `0.15vw solid ${color}66`, color: p.marked ? "#bbf7d0" : "#fff" }}
+        style={turn ? { background: color, color: "#04100a", boxShadow: `0 0 4vh ${color}` } : { background: "rgb(14 11 6 / 0.85)", border: `0.15vw solid ${color}66`, color: p.marked ? "#bbf7d0" : "#fff" }}
       >
         {p.name}
       </span>
@@ -157,7 +159,7 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
 /** The middle: the answer timer while someone answers, a pulsing bolt while the buzzers are open. */
 function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: number }) {
   const answering = s.stage === "answering" && s.responder;
-  const color = answering ? view.teams[s.responder!.team].color : "#22c55e";
+  const color = answering ? view.teams[s.responder!.team].color : SAND;
   const sec = secondsLeft(s.timer, now);
   const total = s.timer.durationMs / 1000;
   const r = 44;
@@ -168,7 +170,7 @@ function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: nu
   return (
     <div className={`relative flex shrink-0 items-center justify-center self-end transition-all duration-500 ${answering ? "mb-[8vh] size-[36vh]" : "mb-[12vh] size-[24vh]"}`}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" style={{ filter: `drop-shadow(0 0 2vh ${tone})` }}>
-        <circle cx="50" cy="50" r={r} fill="#020a06" stroke={`${tone}44`} strokeWidth={answering ? 8 : 6} />
+        <circle cx="50" cy="50" r={r} fill="#0c0905" stroke={`${tone}44`} strokeWidth={answering ? 8 : 6} />
         {answering && <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />}
       </svg>
       {answering ? (
@@ -176,7 +178,7 @@ function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: nu
           {fmtTime(sec)}
         </span>
       ) : s.stage === "buzzing" ? (
-        <Zap className="tv-pulse relative size-[11vh]" style={{ color: GREEN, filter: `drop-shadow(0 0 2vh ${GREEN})` }} fill={GREEN} />
+        <Zap className="tv-pulse relative size-[11vh]" style={{ color: SAND, filter: `drop-shadow(0 0 2vh ${SAND})` }} fill={SAND} />
       ) : (
         <span className="relative text-[2vw] font-black text-white/60">
           <bdi>{s.round}</bdi>
@@ -188,7 +190,7 @@ function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: nu
 
 function Final({ view, s }: { view: PublicView; s: PossessionPublic }) {
   const w = s.winner;
-  const color = w === null ? GREEN : view.teams[w].color;
+  const color = w === null ? SAND : view.teams[w].color;
   return (
     <div className="relative flex h-full flex-col items-center justify-center gap-[3vh] text-center">
       <div className="pointer-events-none absolute top-1/2 left-1/2 size-[70vh] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[10vh]" style={{ background: `${color}33` }} aria-hidden />
