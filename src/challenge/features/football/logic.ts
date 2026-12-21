@@ -679,6 +679,12 @@ export function reduceFootball(s: FootballState, a: FootballAction, ctx: Footbal
       if (!res.ok) return res;
       const subs = { ...s.subs, [a.sub]: res.state } as SubStates;
       let next: FootballState = { ...s, subs };
+      // Remember which bank item was drawn, so the next random draw picks a new one.
+      if ((a.action as { type?: string }).type === "load") {
+        const x = a.action as { question?: { id?: unknown }; secret?: { id?: unknown }; clip?: { id?: unknown }; item?: { id?: unknown } };
+        const id = (x.question ?? x.secret ?? x.clip ?? x.item)?.id;
+        if (typeof id === "string" && !(s.drawn ?? []).includes(id)) next.drawn = [...(s.drawn ?? []), id];
+      }
       if (res.award && (res.award[0] || res.award[1])) {
         next.scores = [s.scores[0] + res.award[0], s.scores[1] + res.award[1]];
         next.lastAward = { at: now, award: res.award };

@@ -261,6 +261,8 @@ export type FootballState = {
   bySub?: Partial<Record<SubId, [number, number]>>;
   /** The current round type's rules are on the TV; play waits until the host begins. */
   briefing?: boolean;
+  /** Bank items already drawn this match, so random draws don't repeat. */
+  drawn?: string[];
   subs: SubStates;
 };
 

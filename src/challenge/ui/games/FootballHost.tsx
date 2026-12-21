@@ -15,6 +15,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shuffle,
   SkipForward,
   Undo2,
   X,
@@ -814,47 +815,53 @@ function Countdown({
   );
 }
 
-/** Items from the question bank for this subcategory, plus "already played" marks. */
-function BankList({
+/** Draws a random item from a category's bank, one not played yet this match when there is one. */
+function BankDraw({
   view,
   subId,
   used,
+  what,
+  has,
   onPick,
-  render,
+  valid,
 }: {
   view: HostView;
   subId: SubId;
-  used: (string | null)[];
+  used: string[];
+  what: string;
+  has: boolean;
   onPick: (q: Question) => void;
-  render?: (q: Question) => ReactNode;
+  valid?: (q: Question) => boolean;
 }) {
-  const items = view.content.filter(
-    (q) => q.game === "football" && q.sub === subId,
+  const pool = view.content.filter(
+    (q) => q.game === "football" && q.sub === subId && (!valid || valid(q)),
   );
-  if (!items.length)
+  const fresh = pool.filter((q) => !used.includes(q.id));
+  if (!pool.length)
     return (
       <p className="rounded-xl border border-dashed border-white/15 p-4 text-center text-sm text-neutral-400">
-        بنك {SUB_NAMES[subId]} فاضي. جهّز الأسئلة من تبويب «بنك الأسئلة» وتطلع
-        هنا.
+        بنك {SUB_NAMES[subId]} فاضي. جهّز الأسئلة من تبويب «بنك الأسئلة».
       </p>
     );
+  const draw = () => {
+    const from = fresh.length ? fresh : pool;
+    onPick(from[Math.floor(Math.random() * from.length)]);
+  };
   return (
-    <ul className="mb-4 flex max-h-56 flex-col gap-1.5 overflow-y-auto">
-      {items.map((q) => (
-        <li key={q.id}>
-          <button
-            type="button"
-            onClick={() => onPick(q)}
-            className={`w-full rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-start text-sm transition hover:border-[#2f6bff] ${used.includes(q.id) ? "opacity-50" : ""}`}
-          >
-            <span className="text-white">{render ? render(q) : q.text}</span>
-            {used.includes(q.id) && (
-              <span className="ms-2 text-xs text-neutral-500">(انلعب)</span>
-            )}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-2">
+      <Btn tone={has ? "ghost" : "primary"} className="w-full py-3 text-base" onClick={draw}>
+        <Shuffle className="size-4" /> {has ? `${what} ثاني عشوائي` : `اسحب ${what} عشوائي`}
+      </Btn>
+      <p className="text-center text-xs text-neutral-500">
+        {fresh.length ? (
+          <>
+            باقي <bdi>{fresh.length}</bdi> ما انلعبت من <bdi>{pool.length}</bdi>
+          </>
+        ) : (
+          "انلعبت كلها، السحب يعيد منها"
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -1108,18 +1115,19 @@ function Habd({ view, s, go }: Ctx) {
   const fmt = (n: number) => n.toLocaleString("en-US");
   const ready = !h.estimates.includes(null);
   const step = !h.questionShown ? 1 : !ready ? 2 : !h.estimatesShown ? 3 : 4;
-  // Questions come from the bank in its order, each once per match.
-  const nextQ =
-    view.content.find(
-      (q) =>
-        q.game === "football" &&
-        q.sub === "habd" &&
-        Number.isFinite(Number(q.answer)) &&
-        q.answer.trim() !== "" &&
-        !(h.used ?? []).includes(q.id),
-    ) ?? null;
+  // A random bank question each round, one not played yet this match.
+  const fresh = view.content.filter(
+    (q) =>
+      q.game === "football" &&
+      q.sub === "habd" &&
+      Number.isFinite(Number(q.answer)) &&
+      q.answer.trim() !== "" &&
+      !(h.used ?? []).includes(q.id),
+  );
+  const nextQ = fresh.length ? fresh[0] : null;
   const pull = () => {
-    if (!nextQ) return;
+    if (!fresh.length) return;
+    const nextQ = fresh[Math.floor(Math.random() * fresh.length)];
     go(sub("habd", { type: "load", question: { id: nextQ.id, text: nextQ.text, answer: Number(nextQ.answer), notes: nextQ.notes } }));
     go(sub("habd", { type: "show-question" }));
   };
@@ -1513,11 +1521,13 @@ function Password({ view, s, go, offset }: Ctx) {
         }
       />
       {(p.stage === "pick" || p.stage === "ready") && (
-        <Card title={p.secret ? "غيّر اللاعب" : "اختر اللاعب"}>
-          <BankList
+        <Card title="اللاعب">
+          <BankDraw
             view={view}
             subId="password"
-            used={[]}
+            used={s.drawn ?? []}
+            what="لاعب"
+            has={!!p.secret}
             onPick={(q) =>
               go(
                 sub("password", {
@@ -1530,7 +1540,6 @@ function Password({ view, s, go, offset }: Ctx) {
                 }),
               )
             }
-            render={(q) => `${q.answer || q.text}${q.media ? " 🖼" : ""}`}
           />
         </Card>
       )}
@@ -1654,11 +1663,13 @@ function Auction({ view, s, go, offset }: Ctx) {
     <>
       <RoundHead title="المزاد" round={a.round} total={a.total} />
       {(a.stage === "pick" || a.stage === "bidding") && (
-        <Card title={a.question ? "غيّر السؤال" : "اختر السؤال"}>
-          <BankList
+        <Card title="السؤال">
+          <BankDraw
             view={view}
             subId="auction"
-            used={[]}
+            used={s.drawn ?? []}
+            what="سؤال"
+            has={!!a.question}
             onPick={(q) =>
               go(
                 sub("auction", {
@@ -1812,11 +1823,14 @@ function Commentator({ view, s, go }: Ctx) {
     <>
       <RoundHead title="صوت معلق" round={c.round} total={c.total} />
       {c.stage !== "over" && !c.playback.playing && (
-        <Card title={c.clip ? "غيّر المقطع" : "اختر المقطع"}>
-          <BankList
+        <Card title="المقطع">
+          <BankDraw
             view={view}
             subId="commentator"
-            used={[]}
+            used={s.drawn ?? []}
+            what="مقطع"
+            has={!!c.clip}
+            valid={(q) => !!q.media}
             onPick={(q) =>
               q.media &&
               go(
@@ -1830,9 +1844,6 @@ function Commentator({ view, s, go }: Ctx) {
                   },
                 }),
               )
-            }
-            render={(q) =>
-              `${q.answer || q.text}${q.media ? " 🔊" : " (بدون صوت)"}`
             }
           />
         </Card>
@@ -1909,6 +1920,13 @@ function Commentator({ view, s, go }: Ctx) {
   );
 }
 
+/** A fixed pseudo-random number for an id, to shuffle a list the same way every render. */
+function mix(id: string) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
 function Bank({ view, s, go, offset }: Ctx) {
   const b = s.subs.bank;
   const team = bankTeam(b.turnIndex);
@@ -1926,6 +1944,8 @@ function Bank({ view, s, go, offset }: Ctx) {
     (q) =>
       q.game === "football" && q.sub === "bank" && !b.usedIds.includes(q.id),
   );
+  // A shuffled order that stays put between screens, so "the next question" doesn't change under the host.
+  unused.sort((x, y) => mix(x.id) - mix(y.id));
   const nextQ = unused[0]
     ? { id: unused[0].id, text: unused[0].text, answer: unused[0].answer }
     : undefined;
@@ -2147,11 +2167,14 @@ function Who({ view, s, go, offset }: Ctx) {
         }
       />
       {(w.stage === "pick" || w.stage === "ready") && (
-        <Card title={w.item ? "غيّر اللاعب" : "اختر اللاعب"}>
-          <BankList
+        <Card title="اللاعب">
+          <BankDraw
             view={view}
             subId="who"
-            used={[]}
+            used={s.drawn ?? []}
+            what="لاعب"
+            has={!!w.item}
+            valid={(q) => (q.items?.length ?? 0) >= 5}
             onPick={(q) =>
               go(
                 sub("who", {
@@ -2164,9 +2187,6 @@ function Who({ view, s, go, offset }: Ctx) {
                   },
                 }),
               )
-            }
-            render={(q) =>
-              `${q.answer || q.text} (${q.items?.length ?? 0} تلميحات)`
             }
           />
         </Card>
@@ -2298,11 +2318,14 @@ function Career({ view, s, go }: Ctx) {
     <>
       <RoundHead title="مسيرة لاعب" round={c.round} total={c.total} />
       {(c.stage === "pick" || c.stage === "ready") && (
-        <Card title={c.item ? "غيّر اللاعب" : "اختر اللاعب"}>
-          <BankList
+        <Card title="اللاعب">
+          <BankDraw
             view={view}
             subId="career"
-            used={[]}
+            used={s.drawn ?? []}
+            what="لاعب"
+            has={!!c.item}
+            valid={(q) => (q.items?.filter((x) => x.trim()).length ?? 0) >= 2}
             onPick={(q) =>
               go(
                 sub("career", {
@@ -2316,9 +2339,6 @@ function Career({ view, s, go }: Ctx) {
                   },
                 }),
               )
-            }
-            render={(q) =>
-              `${q.answer || q.text} (${q.items?.length ?? 0} محطات)`
             }
           />
         </Card>

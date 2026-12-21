@@ -81,6 +81,12 @@ describe("الهبد", () => {
     expect(s.subs.habd.used).toEqual(["q1", "q2"]);
   });
 
+  it("remembers every drawn bank item for the match", () => {
+    let s = started(["auction"]);
+    s = run(s, sub("auction", { type: "load", question: { id: "a1", text: "س", notes: "" } }));
+    expect(s.drawn).toEqual(["a1"]);
+  });
+
   it("scores closest 1, exact 2, equal distance 1 each, both exact 2 each", () => {
     expect(habdScore(100, [90, 120])).toEqual([1, 0]);
     expect(habdScore(100, [100, 101])).toEqual([2, 0]);
