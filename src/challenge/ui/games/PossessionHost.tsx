@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Ban, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, X, Zap } from "lucide-react";
+import { ArrowRight, Ban, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, Shuffle, X, Zap } from "lucide-react";
 import { useState } from "react";
 import { canBuzz, isBanned, possessionRules } from "../../features/possession/logic";
 import { POSSESSION_TEAM_MAX, type PossessionAction, type PossessionState } from "../../features/possession/types";
@@ -352,25 +352,30 @@ function QuestionPicker({ view, s, go }: { view: HostView; s: PossessionState; g
   const [answer, setAnswer] = useState("");
   const usedIds = new Set(s.usedQuestionIds ?? []);
   const bank = view.content.filter((q) => q.game === "possession");
-  const sorted = [...bank].sort((a, b) => Number(usedIds.has(a.id)) - Number(usedIds.has(b.id)));
+  // A random question not played yet this game (the current one counts as played).
+  const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
+  const draw = () => {
+    const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
+    const q = from[Math.floor(Math.random() * from.length)];
+    if (q) go({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } });
+  };
   return (
-    <Card title={s.question ? "غيّر السؤال" : `اختر السؤال ${s.round}`}>
-      {sorted.length > 0 ? (
-        <ul className="mb-4 flex max-h-64 flex-col gap-1.5 overflow-y-auto">
-          {sorted.map((q) => (
-            <li key={q.id}>
-              <button
-                type="button"
-                onClick={() => go({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } })}
-                className={`w-full rounded-xl border px-3 py-2 text-start text-sm transition hover:border-amber-200/60 ${s.question?.id === q.id ? "border-amber-200 bg-amber-200/10" : "border-white/5 bg-black/20"} ${usedIds.has(q.id) ? "opacity-50" : ""}`}
-              >
-                <span className="text-white">{q.text}</span>
-                {q.answer && <span className="ms-2 text-emerald-300/80">← {q.answer}</span>}
-                {usedIds.has(q.id) && <span className="ms-2 text-xs text-neutral-500">(استُخدم)</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+    <Card title={`السؤال ${s.round}`}>
+      {bank.length > 0 ? (
+        <div className="mb-4 flex flex-col gap-2">
+          <Btn tone={s.question ? "ghost" : "primary"} className="w-full py-3 text-base" onClick={draw}>
+            <Shuffle className="size-4" /> {s.question ? "سؤال ثاني عشوائي" : "اسحب سؤال عشوائي"}
+          </Btn>
+          <p className="text-center text-xs text-neutral-500">
+            {fresh.length ? (
+              <>
+                باقي <bdi>{fresh.length}</bdi> ما انلعبت من <bdi>{bank.length}</bdi>
+              </>
+            ) : (
+              "انلعبت كلها، السحب يعيد منها"
+            )}
+          </p>
+        </div>
       ) : (
         <p className="mb-3 text-sm text-neutral-500">ما فيه أسئلة للاستحواذ في بنك الأسئلة.</p>
       )}
