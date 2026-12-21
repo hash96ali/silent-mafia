@@ -104,8 +104,12 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
     setRestored(true);
     const asked = new URLSearchParams(window.location.search).get("game");
     const pick = asked && asked in view.games ? (asked as BuiltGameId) : shown;
-    if (pick) setOpen(pick);
-  }, [restored, view, shown]);
+    if (pick) {
+      setOpen(pick);
+      // Opening a game puts it on the TV too.
+      if (pick !== shown) void act({ type: "display:show", game: pick });
+    }
+  }, [restored, view, shown, act]);
 
   if (conn === "gone")
     return (
@@ -121,6 +125,11 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
   const displayUrl = `${origin}/display/${view.code}`;
   const buzzUrl = `${origin}/buzz/${view.code}`;
   const run = async (a: Parameters<typeof act>[0]) => report(await act(a));
+  // The TV follows the panel: opening a game shows it, going back shows the game list.
+  const openGame = (g: BuiltGameId | null) => {
+    setOpen(g);
+    if (g !== view.activeGame) void run({ type: "display:show", game: g });
+  };
 
   // An open game brings its own colours to the whole panel.
   const themed = tab === "games" && open === "football";
@@ -158,11 +167,11 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
       <div className="mx-auto max-w-6xl p-4">
         {tab === "teams" && <TeamsPanel view={view} run={run} />}
         {tab === "content" && <ContentPanel view={view} />}
-        {tab === "games" && open === "football" && <FootballHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
-        {tab === "games" && open === "letters" && <LettersHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
-        {tab === "games" && open === "sinJeem" && <SinJeemHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
-        {tab === "games" && open === "top10" && <Top10Host view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
-        {tab === "games" && open === "possession" && <PossessionHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
+        {tab === "games" && open === "football" && <FootballHost view={view} run={run} offset={offset.current} onBack={() => openGame(null)} />}
+        {tab === "games" && open === "letters" && <LettersHost view={view} run={run} offset={offset.current} onBack={() => openGame(null)} />}
+        {tab === "games" && open === "sinJeem" && <SinJeemHost view={view} run={run} offset={offset.current} onBack={() => openGame(null)} />}
+        {tab === "games" && open === "top10" && <Top10Host view={view} run={run} offset={offset.current} onBack={() => openGame(null)} />}
+        {tab === "games" && open === "possession" && <PossessionHost view={view} run={run} offset={offset.current} onBack={() => openGame(null)} />}
         {tab === "games" && !open && (
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
             <section>
@@ -181,7 +190,7 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
                       key={g.id}
                       type="button"
                       disabled={!g.built}
-                      onClick={() => setOpen(g.id as BuiltGameId)}
+                      onClick={() => openGame(g.id as BuiltGameId)}
                       className="relative flex items-center gap-4 rounded-3xl px-4 py-5 text-start transition hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
                       style={g.built ? theme.card(glow) : theme.cardSoon}
                     >
