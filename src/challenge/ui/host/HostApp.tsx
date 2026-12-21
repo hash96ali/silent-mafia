@@ -3,6 +3,8 @@
 import { Gamepad2, Library, MonitorPlay, Plus, Smartphone, Users, Wifi, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
+import { ICONS, THEMES } from "@/components/menu/Menu";
+import { GAMES } from "@/shared/games";
 import { useEffect, useState } from "react";
 import type { BuiltGameId, GameId } from "../../shared/types";
 import { GAME_NAMES } from "../../shared/types";
@@ -163,37 +165,53 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
         {tab === "games" && open === "possession" && <PossessionHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && !open && (
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-            <Card title="اختر اللعبة">
-              <div className="grid gap-3 sm:grid-cols-2">
+            <section>
+              <h2 className="mb-3 text-lg font-black text-white">اختر اللعبة</h2>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 {GAME_LIST.map((g) => {
+                  const entry = GAMES.find((x) => x.id === g.id);
+                  if (!entry) return null;
+                  const Icon = ICONS[entry.icon];
+                  const glow = entry.glow;
+                  const theme = THEMES.studio;
                   const state = g.built ? view.games[g.id as BuiltGameId] : null;
+                  const status = !g.built ? "قريبًا" : state?.status === "setup" ? "لم تبدأ" : state?.status === "finished" ? "انتهت" : state && "round" in state ? `الجولة ${state.round}` : state && "board" in state && state.status === "playing" ? `اللوحة ${state.board}` : state?.status === "paused" ? "متوقفة" : "جارية";
                   return (
                     <button
                       key={g.id}
                       type="button"
                       disabled={!g.built}
                       onClick={() => setOpen(g.id as BuiltGameId)}
-                      className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-start transition hover:border-amber-400/50 disabled:opacity-40"
+                      className="relative flex items-center gap-4 rounded-3xl px-4 py-5 text-start transition hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
+                      style={g.built ? theme.card(glow) : theme.cardSoon}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-lg font-black text-white">{GAME_NAMES[g.id]}</span>
-                        <span className="text-xs text-neutral-400">
-                          {!g.built ? "قريبًا" : state?.status === "setup" ? "لم تبدأ" : state?.status === "finished" ? "انتهت" : state && "round" in state ? `الجولة ${state.round}` : state && "board" in state && state.status === "playing" ? `اللوحة ${state.board}` : state?.status === "paused" ? "متوقفة" : "جارية"}
+                      <span className="absolute top-3 left-3 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: "rgb(255 255 255 / 0.1)", color: theme.muted }}>
+                        {status}
+                      </span>
+                      <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl" style={theme.iconBox(glow)}>
+                        <Icon className="size-8" />
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-xl leading-tight font-black text-white">{entry.name}</span>
+                        <span className="text-xs font-bold" style={{ color: `rgb(${glow})` }}>
+                          {entry.tagline}
                         </span>
-                      </div>
-                      <p className="mt-1 text-sm text-neutral-400">{g.blurb}</p>
-                      {state && state.status !== "setup" && (
-                        <p className="mt-2 text-sm font-bold" dir="ltr">
-                          <span style={{ color: view.teams[0].color }}>{state.scores[0]}</span>
-                          <span className="text-neutral-500"> : </span>
-                          <span style={{ color: view.teams[1].color }}>{state.scores[1]}</span>
-                        </p>
-                      )}
+                        <span className="mt-0.5 text-[11px]" style={{ color: theme.muted }}>
+                          {entry.players}
+                        </span>
+                        {state && state.status !== "setup" && (
+                          <span className="mt-1 text-sm font-black" dir="ltr">
+                            <span style={{ color: view.teams[0].color }}>{state.scores[0]}</span>
+                            <span className="text-neutral-500"> : </span>
+                            <span style={{ color: view.teams[1].color }}>{state.scores[1]}</span>
+                          </span>
+                        )}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            </Card>
+            </section>
             <div className="flex flex-col gap-4">
               <Card title="شاشة العرض">
                 <div className="flex items-center gap-3">

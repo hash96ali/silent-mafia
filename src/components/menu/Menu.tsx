@@ -10,7 +10,7 @@ import type { CSSProperties, ComponentType } from "react";
 import { CrosshairIcon } from "@/components/icons";
 import { GAMES, type GameEntry, type GameIcon } from "@/shared/games";
 
-const ICONS: Record<GameIcon, ComponentType<{ className?: string }>> = {
+export const ICONS: Record<GameIcon, ComponentType<{ className?: string }>> = {
   mafia: CrosshairIcon,
   football: Goal,
   letters: Hexagon,
