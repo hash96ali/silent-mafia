@@ -90,23 +90,22 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
 function Rules({ view, s }: { view: PublicView; s: LettersPublic }) {
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
-  const other: TeamIndex = s.vertical === 0 ? 1 : 0;
   return (
     <div className="relative flex h-full flex-col items-center justify-center gap-[4vh] px-[5vw]">
       <p className="lt-shimmer bg-clip-text text-[4.4vw] leading-none font-black text-transparent" style={NEON_TEXT}>
         قوانين حروف
       </p>
       <div className="flex w-full items-center gap-[3vw]">
-        <ol className="flex flex-1 flex-col gap-[1.5vh]">
-          {lettersRules(view.teams[s.vertical].name, view.teams[other].name, s.totalBoards).map((r, i) => (
-            <li key={i} className="tv-rise flex items-center gap-[1.4vw] rounded-[1vw] px-[1.8vw] py-[1.6vh]" style={{ animationDelay: `${0.1 + i * 0.1}s`, ...glass("#a855f788") }}>
+        <ol className="flex flex-1 flex-col gap-[2.6vh]">
+          {lettersRules().map((r, i) => (
+            <li key={i} className="tv-rise flex items-center gap-[1.4vw] rounded-[1vw] px-[2vw] py-[2.6vh]" style={{ animationDelay: `${0.1 + i * 0.1}s`, ...glass("#a855f788") }}>
               <span
-                className="flex size-[3vw] shrink-0 items-center justify-center rounded-[0.6vw] text-[1.7vw] font-black text-[#07040f]"
+                className="flex size-[3.6vw] shrink-0 items-center justify-center rounded-[0.7vw] text-[2vw] font-black text-[#07040f]"
                 style={{ background: NEON.pick[0], boxShadow: `0 0 2vh ${NEON.glow}` }}
               >
                 {i + 1}
               </span>
-              <span className="text-[1.9vw] leading-snug font-bold">{r}</span>
+              <span className="text-[2.3vw] leading-snug font-bold">{r}</span>
             </li>
           ))}
         </ol>

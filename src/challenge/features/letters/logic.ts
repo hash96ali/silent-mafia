@@ -6,15 +6,12 @@ export const SIZE = 5;
 export const ARABIC_LETTERS = ["ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي"];
 export const LETTERS_DEFAULTS = { totalBoards: 3, timerSec: 30 };
 
-/** The rules as read out before play (TV and host panel). `vertical` names the team linking top to bottom. */
-export function lettersRules(vertical: string, horizontal: string, totalBoards: number): string[] {
+/** The rules as read out before play (TV and host panel), in the host's own wording. */
+export function lettersRules(): string[] {
   return [
-    `${vertical} يوصّل من فوق لتحت، و${horizontal} يوصّل من اليمين لليسار.`,
+    "كل فريق يوصّل الطرفين اللي بلونه.",
     "كل سؤال جوابه يبدأ بالحرف المختار.",
-    "أسرع فريق يضغط الزر يجاوب، والجواب الغلط ينقل الفرصة للفريق الثاني.",
-    "إذا غلط الفريقين، الحرف يستمر بسؤال ثاني.",
-    "الجواب الصح ياخذ الحرف بلون فريقك، وفريقك يختار الحرف اللي بعده.",
-    `أول فريق يوصّل طرفيه يفوز باللوحة. اللوحات \u2066${totalBoards}\u2069، واللي يفوز بأكثر لوحات يفوز.`,
+    "الشخص اللي يضغط الزر يجاوب، ممنوع يجاوب عنه زميله.",
   ];
 }
 

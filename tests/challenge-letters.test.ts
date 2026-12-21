@@ -56,7 +56,7 @@ describe("حروف play", () => {
     expect(s.stage).toBe("ready");
     // Not in the middle of a question.
     expect(reduceLetters(s, { type: "rules", show: true }, ctx).ok).toBe(false);
-    expect(lettersRules("الهلال", "النصر", 3)[0]).toContain("الهلال يوصّل من فوق لتحت");
+    expect(lettersRules()).toHaveLength(3);
   });
 
 
