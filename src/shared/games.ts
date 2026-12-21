@@ -70,8 +70,8 @@ export const GAMES: GameEntry[] = [
   {
     id: "possession",
     name: "الاستحواذ",
-    tagline: "العلامات الخضراء",
-    description: "زر لكل لاعب، والجواب الصح يعطيك علامة خضراء أو يسحبها من الخصم.",
+    tagline: "أعلام على الأبراج",
+    description: "زر لكل لاعب، والجواب الصح يرفع علمك أو يطيّح علم من الخصم.",
     players: "فريقان · ٣ لاعبين لكل فريق",
     href: "/host?game=possession",
     glow: "230 207 159",

@@ -3,7 +3,7 @@
 import { ArrowRight, Ban, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, Shuffle, X, Zap } from "lucide-react";
 import { useState } from "react";
 import { canBuzz, isBanned, possessionRules } from "../../features/possession/logic";
-import { POSSESSION_TEAM_MAX, type PossessionAction, type PossessionState } from "../../features/possession/types";
+import { POSSESSION_FLAG_CAP, POSSESSION_TEAM_MAX, type PossessionAction, type PossessionState } from "../../features/possession/types";
 import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
@@ -58,7 +58,7 @@ export function PossessionHost({ view, run, offset, onBack }: { view: HostView; 
             </ConfirmBtn>
           )}
           {s.status !== "setup" && (
-            <ConfirmBtn ask="إعادة ضبط الاستحواذ؟ تُمسح العلامات لهذه اللعبة فقط." onConfirm={() => run({ type: "game:reset", game: "possession" })}>
+            <ConfirmBtn ask="إعادة ضبط الاستحواذ؟ تنشال الأعلام لهذه اللعبة فقط." onConfirm={() => run({ type: "game:reset", game: "possession" })}>
               <RotateCcw className="size-4" /> إعادة ضبط
             </ConfirmBtn>
           )}
@@ -114,10 +114,11 @@ function Setup({ view, go }: { view: HostView; go: Go }) {
           <input className={field} type="number" min={3} max={120} value={sec} onChange={(e) => setSec(e.target.value)} onBlur={() => go({ type: "configure", answerSec: Number(sec) })} />
         </label>
         <ul className="mt-4 list-disc space-y-1 ps-5 text-xs text-neutral-400">
-          <li>أسرع زر يجاوب. اللي عنده علامة خضراء زره مقفل.</li>
-          <li>الجواب الصح: علامة له، أو يسحب علامة لاعب من الخصم.</li>
+          <li>أسرع زر يجاوب. اللي عنده علم زره مقفل.</li>
+          <li>الجواب الصح: يرفع علمه، أو يطيّح علم لاعب من الخصم.</li>
+          <li>ما يرتفع أكثر من ٣ أعلام، إذا صاروا ٣ لازم يطيّح علم.</li>
           <li>الغلط: السؤال للخصم، وإذا غلطوا ينفتح للكل.</li>
-          <li>أول فريق كل لاعبينه خضر يفوز.</li>
+          <li>أول فريق كل لاعبينه رافعين أعلامهم يفوز.</li>
         </ul>
         <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={!ready} onClick={() => go({ type: "start" })}>
           <Play className="size-5" /> ابدأ الاستحواذ
@@ -174,9 +175,9 @@ function Marks({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
               const turn = s.responder?.playerId === id;
               const banned = live && isBanned(s, id);
               return (
-                <li key={id} className={`flex flex-wrap items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm ${turn ? "ring-2 ring-white/60" : ""}`} style={{ background: banned ? "rgb(244 63 94 / 0.15)" : marked ? "rgb(34 197 94 / 0.18)" : "rgb(0 0 0 / 0.2)" }}>
-                  <Flag className={`size-4 ${marked ? "fill-green-400 text-green-300 drop-shadow-[0_0_6px_#4ade80]" : "text-white/20"}`} />
-                  <span className={marked ? "font-bold text-green-200" : "text-neutral-200"}>{name(id)}</span>
+                <li key={id} className={`flex flex-wrap items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm ${turn ? "ring-2 ring-white/60" : ""}`} style={{ background: banned ? "rgb(244 63 94 / 0.15)" : marked ? `${view.teams[t].color}2e` : "rgb(0 0 0 / 0.2)" }}>
+                  <Flag className="size-4" style={marked ? { color: view.teams[t].color, fill: view.teams[t].color, filter: `drop-shadow(0 0 6px ${view.teams[t].color})` } : { color: "rgb(255 255 255 / 0.2)" }} />
+                  <span className={marked ? "font-bold" : "text-neutral-200"} style={marked ? { color: view.teams[t].color } : undefined}>{name(id)}</span>
                   {banned && <span className="rounded-full bg-rose-500/25 px-2 text-xs text-rose-200">ممنوع {s.stage === "done" ? "السؤال الجاي" : "هالسؤال"}</span>}
                   {live && (
                     <span className="ms-auto flex gap-1">
@@ -267,7 +268,7 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
               </Btn>
             )}
             {open && (
-              <ConfirmBtn ask="إلغاء السؤال؟ ما أحد ياخذ علامة." disabled={paused} onConfirm={() => go({ type: "cancel-question" })}>
+              <ConfirmBtn ask="إلغاء السؤال؟ ما أحد يرفع علم." disabled={paused} onConfirm={() => go({ type: "cancel-question" })}>
                 ألغِ السؤال
               </ConfirmBtn>
             )}
@@ -315,7 +316,7 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
       {s.stage === "done" && (
         <Card title="انتهى السؤال">
           <p className="text-xl font-bold text-white">
-            {!s.lastClaim ? "أُلغي السؤال بدون علامة" : s.lastClaim.kind === "self" ? `${name(s.lastClaim.by)} أخذ علامة خضراء` : `${name(s.lastClaim.by)} سحب علامة ${name(s.lastClaim.from)}`}
+            {!s.lastClaim ? "أُلغي السؤال بدون علم" : s.lastClaim.kind === "self" ? `${name(s.lastClaim.by)} رفع علمه` : `${name(s.lastClaim.by)} طيّح علم ${name(s.lastClaim.from)}`}
           </p>
           <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={paused} onClick={() => {
                 go({ type: "next-question" });
@@ -337,23 +338,31 @@ function Reward({ view, s, go }: { view: HostView; s: PossessionState; go: Go })
   const opp = other(r.team);
   const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "لاعب";
   const targets = s.lineup[opp].filter((id) => s.marks.includes(id));
+  // Three flags are up: no room for another, so he must take one down.
+  const full = s.marks.length >= POSSESSION_FLAG_CAP;
   return (
     <Card title={`إجابة صحيحة: ${name(r.playerId)}`}>
-      <p className="mb-3 text-sm text-neutral-300">وش يختار؟</p>
-      <Btn tone="good" className="w-full py-4 text-lg" onClick={() => go({ type: "claim", kind: "self" })}>
-        <Check className="size-5" /> علامة خضراء لـ {name(r.playerId)}
-      </Btn>
-      <p className="mt-4 mb-2 text-sm text-neutral-300">أو يسحب علامة من {view.teams[opp].name}:</p>
+      {full ? (
+        <p className="mb-3 rounded-lg bg-amber-300/10 px-3 py-2 text-sm font-bold text-amber-200">فيه ٣ أعلام مرفوعة، لازم يطيّح علم من {view.teams[opp].name}:</p>
+      ) : (
+        <>
+          <p className="mb-3 text-sm text-neutral-300">وش يختار؟</p>
+          <Btn tone="good" className="w-full py-4 text-lg" onClick={() => go({ type: "claim", kind: "self" })}>
+            <Flag className="size-5" /> يرفع علمه
+          </Btn>
+          <p className="mt-4 mb-2 text-sm text-neutral-300">أو يطيّح علم من {view.teams[opp].name}:</p>
+        </>
+      )}
       {targets.length ? (
         <div className="flex flex-wrap gap-2">
           {targets.map((id) => (
             <Btn key={id} tone="bad" className="flex-1" onClick={() => go({ type: "claim", kind: "pull", playerId: id })}>
-              اسحب علامة {name(id)}
+              طيّح علم {name(id)}
             </Btn>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-neutral-500">ما عندهم علامات تنسحب.</p>
+        <p className="text-xs text-neutral-500">ما عندهم أعلام.</p>
       )}
     </Card>
   );

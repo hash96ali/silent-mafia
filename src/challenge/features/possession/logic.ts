@@ -1,6 +1,6 @@
 import { makeTimer, pauseTimer, resetTimer, startTimer } from "../../shared/timer";
 import type { Player, Team, TeamIndex } from "../../shared/types";
-import { POSSESSION_TEAM_MAX, type PossessionAction, type PossessionPublic, type PossessionState } from "./types";
+import { POSSESSION_FLAG_CAP, POSSESSION_TEAM_MAX, type PossessionAction, type PossessionPublic, type PossessionState } from "./types";
 
 export const POSSESSION_DEFAULTS = { answerSec: 10 };
 
@@ -10,6 +10,7 @@ export function possessionRules(answerSec: number): string[] {
     "اسرع واحد يضغط الزر يجاوب.",
     `بعد ما تضغط عندك \u2066${answerSec}\u2069 ثواني تجاوب.`,
     "الجواب الصح: ترفع علمك على برجك، أو تطيح علم لاعب من الخصم.",
+    "ما يرتفع أكثر من ٣ أعلام، إذا صاروا ٣ لازم تطيح علم.",
     "الجواب الغلط: السؤال ينتقل للفريق الثاني، وإذا غلطوا ينفتح للكل.",
     "اللي يغش، المقدّم يمنعه من جولة أو يشيل علمه.",
     "أول فريق يرفع أعلام كل لاعبينه يفوز.",
@@ -74,13 +75,13 @@ export function canBuzz(s: PossessionState, playerId: string): boolean {
   return s.phase !== "steal" || team === s.stealTeam;
 }
 
-/** Green marks per team. */
+/** Flags per team. */
 export const scoresOf = (lineup: [string[], string[]], marks: string[]): [number, number] => [
   lineup[0].filter((id) => marks.includes(id)).length,
   lineup[1].filter((id) => marks.includes(id)).length,
 ];
 
-/** True when every player of the team holds a green mark. */
+/** True when every player of the team has a flag up. */
 export const teamFull = (s: Pick<PossessionState, "lineup" | "marks">, t: TeamIndex) => s.lineup[t].length > 0 && s.lineup[t].every((id) => s.marks.includes(id));
 
 export function reducePossession(s: PossessionState, a: PossessionAction, ctx: PossessionCtx): Result {
@@ -166,7 +167,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       if (s.stage !== "buzzing") return fail("الأزرار مغلقة.");
       const team = possessionTeamOf(s, a.playerId);
       if (team === null) return fail("أنت لست في هذه اللعبة.");
-      if (s.marks.includes(a.playerId)) return fail("عندك علامة خضراء.");
+      if (s.marks.includes(a.playerId)) return fail("عندك علم.");
       if (isBanned(s, a.playerId)) return fail("أنت ممنوع من هذا السؤال.");
       if (s.phase === "steal" && team !== s.stealTeam) return fail("السؤال عند الفريق الثاني.");
       return answerBy(a.playerId, team, `ضغط أولًا: ${name(a.playerId)}`);
@@ -175,7 +176,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       if (s.stage !== "buzzing") return fail("الأزرار ليست مفتوحة.");
       const team = possessionTeamOf(s, a.playerId);
       if (team === null) return fail("اللاعب ليس في هذه اللعبة.");
-      if (!canBuzz(s, a.playerId)) return fail(s.marks.includes(a.playerId) ? "هذا اللاعب عنده علامة خضراء." : isBanned(s, a.playerId) ? "هذا اللاعب ممنوع من هذا السؤال." : "السؤال عند الفريق الثاني.");
+      if (!canBuzz(s, a.playerId)) return fail(s.marks.includes(a.playerId) ? "هذا اللاعب عنده علم." : isBanned(s, a.playerId) ? "هذا اللاعب ممنوع من هذا السؤال." : "السؤال عند الفريق الثاني.");
       return answerBy(a.playerId, team, `ضغط أولًا: ${name(a.playerId)}`);
     }
     case "judge": {
@@ -195,26 +196,27 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       if (s.stage !== "reward" || !s.responder) return fail("لا توجد إجابة صحيحة الآن.");
       const { playerId, team } = s.responder;
       if (a.kind === "self") {
-        if (s.marks.includes(playerId)) return fail("عنده علامة خضراء.");
+        if (s.marks.includes(playerId)) return fail("عنده علم.");
+        if (s.marks.length >= POSSESSION_FLAG_CAP) return fail("فيه ٣ أعلام مرفوعة. لازم يطيّح علم من الخصم.");
         const marks = [...s.marks, playerId];
         const claim = { by: playerId, team, kind: "self" as const, from: null, at: now };
         const scores = scoresOf(s.lineup, marks);
         const won = teamFull({ lineup: s.lineup, marks }, team);
-        const history = log(`${name(playerId)} أخذ علامة خضراء`);
+        const history = log(`${name(playerId)} رفع علمه`);
         if (won) return { ok: true, state: { ...s, marks, scores, lastClaim: claim, stage: "done", status: "finished", winner: team, history: [...history, { at: now, round: s.round, text: `فاز ${teamName(team)}` }] } };
         return { ok: true, state: { ...s, marks, scores, lastClaim: claim, stage: "done", history } };
       }
       if (a.kind === "pull") {
         const opp = other(team);
         if (!s.lineup[opp].includes(a.playerId)) return fail("اختر لاعبًا من الفريق الثاني.");
-        if (!s.marks.includes(a.playerId)) return fail("هذا اللاعب ما عنده علامة.");
+        if (!s.marks.includes(a.playerId)) return fail("هذا اللاعب ما عنده علم.");
         const marks = s.marks.filter((id) => id !== a.playerId);
         return {
           ok: true,
-          state: { ...s, marks, scores: scoresOf(s.lineup, marks), lastClaim: { by: playerId, team, kind: "pull", from: a.playerId, at: now }, stage: "done", history: log(`${name(playerId)} سحب علامة ${name(a.playerId)}`) },
+          state: { ...s, marks, scores: scoresOf(s.lineup, marks), lastClaim: { by: playerId, team, kind: "pull", from: a.playerId, at: now }, stage: "done", history: log(`${name(playerId)} طيّح علم ${name(a.playerId)}`) },
         };
       }
-      return fail("اختر: علامة له أو سحب من الخصم.");
+      return fail("اختر: يرفع علمه أو يطيّح علم من الخصم.");
     }
     case "reveal-answer":
       if (!s.question) return fail("لا يوجد سؤال.");
@@ -258,9 +260,9 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       return { ok: true, state: { ...s, bans: (s.bans ?? []).filter((b) => b.playerId !== a.playerId), history: log(`رجع ${name(a.playerId)} يجاوب`) } };
     case "strip": {
       if (possessionTeamOf(s, a.playerId) === null) return fail("اللاعب ليس في هذه اللعبة.");
-      if (!s.marks.includes(a.playerId)) return fail("هذا اللاعب ما عنده علامة.");
+      if (!s.marks.includes(a.playerId)) return fail("هذا اللاعب ما عنده علم.");
       const marks = s.marks.filter((id) => id !== a.playerId);
-      return { ok: true, state: { ...s, marks, scores: scoresOf(s.lineup, marks), history: log(`شال المقدّم علامة ${name(a.playerId)}`) } };
+      return { ok: true, state: { ...s, marks, scores: scoresOf(s.lineup, marks), history: log(`شال المقدّم علم ${name(a.playerId)}`) } };
     }
     case "timer":
       if (a.op === "start") return { ok: true, state: { ...s, timer: startTimer(s.timer, now) } };

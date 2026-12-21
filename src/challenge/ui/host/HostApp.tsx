@@ -26,7 +26,7 @@ const GAME_LIST: { id: GameId; built: boolean; blurb: string }[] = [
   { id: "letters", built: true, blurb: "لوحة الحروف والمسار" },
   { id: "sinJeem", built: true, blurb: "أسئلة عامة وأزرار سرعة" },
   { id: "top10", built: true, blurb: "عشر إجابات مرتبة" },
-  { id: "possession", built: true, blurb: "٣ لاعبين لكل فريق والعلامات الخضراء" },
+  { id: "possession", built: true, blurb: "٣ لاعبين لكل فريق وأعلام على الأبراج" },
 ];
 
 export function HostApp() {

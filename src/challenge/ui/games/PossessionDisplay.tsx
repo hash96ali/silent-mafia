@@ -9,15 +9,14 @@ import { useEffect, useState } from "react";
 import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
 
-const GREEN = "#4ade80";
-/** The game's own colour: pale sandstorm. Green stays for the flags (the marks). */
+/** The game's own colour: pale sandstorm. Flags fly in each team's colour. */
 const SAND = "#e6cf9f";
 const NEON_TEXT = { backgroundImage: "linear-gradient(90deg, #f3e4c2, #c9a66b, #fbf3df, #c9a66b, #f3e4c2)", filter: "drop-shadow(0 0 1.6vh rgb(214 184 128 / 0.55))" };
 const glass = (rim: string) => ({ background: "rgb(16 12 7 / 0.85)", border: `0.2vw solid ${rim}`, boxShadow: `0 0 4vh ${rim}77, inset 0 0 3vh ${rim}22` });
 
 type Slot = PossessionPublic["lineup"][number][number];
 
-/** الاستحواذ on the TV: each team's towers face each other; a green flag flies on every tower its player has captured. */
+/** الاستحواذ on the TV: each team's towers face each other; a flag in the team's colour flies on every tower its player has captured. */
 export function PossessionDisplay({ view, state: s, offset }: { view: PublicView; state: PossessionPublic; offset: number }) {
   const now = useNow(s.timer.startedAt !== null || s.lastJudgement !== null || s.lastClaim !== null, offset);
   const claim = s.lastClaim && now - s.lastClaim.at < 2200 ? s.lastClaim : null;
@@ -102,7 +101,7 @@ function Side({ view, s, team, claim, miss }: { view: PublicView; s: PossessionP
   );
 }
 
-/** One player's tower: battlements in the team's colour, a pole, and a green flag when captured. */
+/** One player's tower: battlements in the team's colour, a pole, and a flag in the team's colour when captured. */
 function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string; turn: boolean; raised: number | null; fell: number | null; miss: boolean }) {
   return (
     <div className="relative flex flex-col items-center" style={{ "--c": color } as React.CSSProperties}>
@@ -111,11 +110,11 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
           <Ban className="size-[6vh] text-rose-400" strokeWidth={2.6} />
         </div>
       )}
-      {raised && <div key={raised} className="ps-beam pointer-events-none absolute bottom-[6vh] left-1/2 h-[46vh] w-[7vh] -translate-x-1/2 origin-bottom rounded-full bg-gradient-to-t from-green-400/70 to-transparent blur-[1vh]" aria-hidden />}
+      {raised && <div key={raised} className="ps-beam pointer-events-none absolute bottom-[6vh] left-1/2 h-[46vh] w-[7vh] -translate-x-1/2 origin-bottom rounded-full blur-[1vh]" style={{ background: `linear-gradient(to top, ${color}b3, transparent)` }} aria-hidden />}
       <svg
         viewBox="0 0 136 270"
         className={`h-[40vh] w-auto transition-opacity duration-500 ${turn ? "ps-turn" : ""} ${p.banned ? "opacity-35" : ""}`}
-        style={turn ? undefined : { filter: p.marked ? "drop-shadow(0 0 2.2vh rgb(74 222 128 / 0.35))" : "drop-shadow(0 1vh 1.4vh rgb(0 0 0 / 0.6))" }}
+        style={turn ? undefined : { filter: p.marked ? `drop-shadow(0 0 2.2vh ${color}59)` : "drop-shadow(0 1vh 1.4vh rgb(0 0 0 / 0.6))" }}
       >
         <defs>
           {/* Sandstone lit from the left: front face, the shaded side, and the sunlit tops. */}
@@ -128,11 +127,12 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
             <stop offset="0" stopColor="#2e2417" />
             <stop offset="1" stopColor="#1a140c" />
           </linearGradient>
+          {/* Cloth folds: shade laid over the team's colour. */}
           <linearGradient id={`flag-${p.id}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#14532d" />
-            <stop offset="0.4" stopColor="#22c55e" />
-            <stop offset="0.7" stopColor="#15803d" />
-            <stop offset="1" stopColor="#166534" />
+            <stop offset="0" stopColor="#000" stopOpacity="0.5" />
+            <stop offset="0.4" stopColor="#000" stopOpacity="0" />
+            <stop offset="0.7" stopColor="#000" stopOpacity="0.3" />
+            <stop offset="1" stopColor="#000" stopOpacity="0.2" />
           </linearGradient>
         </defs>
         <ellipse cx="68" cy="262" rx="60" ry="6" fill="#000" opacity="0.55" />
@@ -143,6 +143,7 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
         {p.marked && (
           <g key={raised ?? "up"} className={raised ? "ps-raise" : undefined} style={{ "--drop": "90px" } as React.CSSProperties}>
             <g className="ps-wave" style={{ transformBox: "fill-box" }}>
+              <path d="M68 18 C84 12 98 26 116 20 C112 30 114 42 118 52 C100 58 86 46 68 52 Z" fill={color} />
               <path d="M68 18 C84 12 98 26 116 20 C112 30 114 42 118 52 C100 58 86 46 68 52 Z" fill={`url(#flag-${p.id})`} />
               <path d="M68 18 C84 12 98 26 116 20" stroke="rgb(255 255 255 / 0.35)" strokeWidth="1" fill="none" />
             </g>
@@ -150,7 +151,8 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
         )}
         {!p.marked && fell && (
           <g key={fell} className="ps-fall" style={{ "--drop": "100px", transformBox: "fill-box", transformOrigin: "0 0" } as React.CSSProperties}>
-            <path d="M68 18 C84 12 98 26 116 20 C112 30 114 42 118 52 C100 58 86 46 68 52 Z" fill={`url(#flag-${p.id})`} />
+            <path d="M68 18 C84 12 98 26 116 20 C112 30 114 42 118 52 C100 58 86 46 68 52 Z" fill={color} />
+              <path d="M68 18 C84 12 98 26 116 20 C112 30 114 42 118 52 C100 58 86 46 68 52 Z" fill={`url(#flag-${p.id})`} />
           </g>
         )}
         {/* Body: side face, then front face with stone courses */}
@@ -180,7 +182,7 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
       </svg>
       <span
         className="mt-[1vh] min-w-[10vw] rounded-[0.9vw] px-[1vw] py-[0.6vh] text-center text-[1.9vw] leading-tight font-black transition-colors duration-300"
-        style={turn ? { background: color, color: "#04100a", boxShadow: `0 0 4vh ${color}` } : { background: "rgb(14 11 6 / 0.85)", border: `0.15vw solid ${color}66`, color: p.marked ? "#bbf7d0" : "#fff" }}
+        style={turn ? { background: color, color: "#04100a", boxShadow: `0 0 4vh ${color}` } : { background: "rgb(14 11 6 / 0.85)", border: `0.15vw solid ${color}66`, color: p.marked ? color : "#fff" }}
       >
         {p.name}
       </span>

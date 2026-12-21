@@ -27,6 +27,8 @@ export type PossessionStage =
 export type PossessionPhase = "open" | "steal" | "all";
 
 export const POSSESSION_TEAM_MAX = 3;
+/** At most this many flags fly at once (both teams); then a right answer must take one down. */
+export const POSSESSION_FLAG_CAP = 3;
 
 export type PossessionQuestion = { id: string | null; text: string; answer: string; notes: string };
 

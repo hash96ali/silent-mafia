@@ -115,6 +115,15 @@ describe("الاستحواذ", () => {
     expect(run(s, { type: "next-question" }).round).toBe(2);
   });
 
+  it("with three flags up, a right answer must take one down", () => {
+    let s = markSelf(markSelf(markSelf(started(), "a1"), "a2"), "b1");
+    expect(s.marks.length).toBe(3);
+    s = run(open(s), { type: "buzz", playerId: "b2" }, { type: "judge", correct: true });
+    expect(err(s, { type: "claim", kind: "self" })).toContain("٣ أعلام");
+    s = run(s, { type: "claim", kind: "pull", playerId: "a1" });
+    expect(s.marks).toEqual(["a2", "b1"]);
+  });
+
   it("the first team with every player marked wins", () => {
     let s = markSelf(started(), "a1");
     s = markSelf(s, "a2");
