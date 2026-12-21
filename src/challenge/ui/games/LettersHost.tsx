@@ -178,7 +178,7 @@ function Scores({ view, s }: { view: HostView; s: LettersState }) {
 
 function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
   const paused = s.status === "paused";
-  const canPick = !paused && !s.locked && (s.stage === "pick" || (s.stage === "ready" && !s.questionShown));
+  const canPick = !paused && !s.locked && (s.stage === "pick" || s.stage === "ready" || s.stage === "buzzing");
   const bothMissed = s.stage === "ready" && s.tried[0] && s.tried[1];
   const fresh = s.stage === "pick" && s.cells.every((c) => c.owner === null);
   const letter = s.cell !== null ? s.cells[s.cell]?.letter : null;
@@ -241,7 +241,11 @@ function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
                   go({ type: "pick", cell: i });
                   // Picking a letter draws a random question for it straight away.
                   const act = drawAction(view, { ...s, question: null }, s.cells[i]?.letter ?? "");
-                  if (act) go(act);
+                  if (act) {
+                    go(act);
+                    // Buzzers open straight away; the host reads the question out.
+                    go({ type: "open-buzzers" });
+                  }
                 }
               : undefined
           } className="mx-auto block w-full max-w-lg" />
@@ -258,19 +262,14 @@ function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
         </Card>
       )}
 
-      {s.stage === "ready" && letter && !paused && <QuestionPicker view={view} s={s} letter={letter} go={go} />}
+      {(s.stage === "ready" || s.stage === "buzzing") && letter && !paused && <QuestionPicker view={view} s={s} letter={letter} go={go} />}
 
       {s.question && (
-        <Card title={`السؤال · حرف «${letter ?? ""}» (خاص بالمقدّم)`} aside={<span className="text-xs text-neutral-400">{s.questionShown ? "ظاهر على الشاشة" : "مخفي عن الشاشة"}</span>}>
+        <Card title={`السؤال · حرف «${letter ?? ""}» (خاص بالمقدّم)`} aside={<span className="text-xs text-neutral-400">اقرأه بصوتك، ما يطلع على الشاشة</span>}>
           <p className="text-xl font-bold text-white">{s.question.text}</p>
           <p className="mt-2 text-lg text-emerald-300">الإجابة: {s.question.answer || "—"}</p>
           {s.question.notes && <p className="mt-1 text-sm text-neutral-400">ملاحظة: {s.question.notes}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
-            {!s.questionShown && (
-              <Btn disabled={paused} onClick={() => go({ type: "show-question" })}>
-                <Eye className="size-4" /> اعرض السؤال
-              </Btn>
-            )}
             {s.stage === "ready" && !bothMissed && (
               <Btn tone="primary" disabled={paused} onClick={() => go({ type: "open-buzzers" })}>
                 <Zap className="size-4" /> افتح الأزرار

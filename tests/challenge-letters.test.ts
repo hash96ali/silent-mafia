@@ -123,6 +123,15 @@ describe("حروف play", () => {
     expect(s.scores).toEqual([1, 1]);
   });
 
+  it("buzzers open with the letter; the letter can change until someone presses", () => {
+    let s = run(started(), { type: "pick", cell: 0 }, { type: "load", question: q }, { type: "open-buzzers" });
+    expect(s.stage).toBe("buzzing");
+    s = run(s, { type: "pick", cell: 1 });
+    expect(s.cell).toBe(1);
+    s = run(s, { type: "load", question: q }, { type: "open-buzzers" }, { type: "load", question: { ...q, text: "سؤال ثاني" } });
+    expect(s.stage).toBe("buzzing");
+  });
+
   it("keeps the question, answer and notes off the TV until shown", () => {
     let s = run(started(), { type: "pick", cell: 0 }, { type: "load", question: q });
     let tv = JSON.stringify(lettersPublic(s, players));
@@ -130,7 +139,7 @@ describe("حروف play", () => {
     expect(tv).not.toContain("بروكسل");
     s = run(s, { type: "open-buzzers" });
     tv = JSON.stringify(lettersPublic(s, players));
-    expect(tv).toContain("بلجيكا");
+    expect(tv).not.toContain("بلجيكا"); // حروف never shows the question on the TV
     expect(tv).not.toContain("بروكسل");
     expect(tv).not.toContain("سري");
   });

@@ -85,7 +85,7 @@ describe("challenge session", () => {
     s = apply(s, { type: "game", game: "letters", action: { type: "open-buzzers" } });
     const tv = publicView(s, 0);
     expect(tv.game?.id).toBe("letters");
-    expect(JSON.stringify(tv)).toContain("سؤال سري");
+    expect(JSON.stringify(tv)).not.toContain("سؤال سري"); // حروف never shows the question on the TV
     expect(JSON.stringify(tv)).not.toContain("جواب سري");
     expect(buzzView(s, a, 0).state).toBe("open");
 

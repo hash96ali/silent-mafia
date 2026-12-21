@@ -179,17 +179,17 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
       if (s.cells.some((c) => c.owner !== null) || s.stage !== "pick") return fail("تغيير الحروف قبل أول خلية في اللوحة فقط.");
       return { ok: true, state: { ...s, cells: dealLetters(rng) } };
     case "pick": {
-      if (s.stage !== "pick" && s.stage !== "ready") return fail("اختيار الحرف بين الأسئلة فقط.");
-      if (s.locked) return fail("الحرف ثابت بعد فتح الأزرار. تقدر تغيّر السؤال بس.");
-      if (s.stage === "ready" && s.questionShown) return fail("السؤال ظاهر على الشاشة.");
+      // The letter can change until someone buzzes; the question never shows on the TV.
+      if (s.stage !== "pick" && s.stage !== "ready" && s.stage !== "buzzing") return fail("اختيار الحرف بين الأسئلة فقط.");
+      if (s.locked) return fail("الحرف ثابت بعد ما أحد ضغط. تقدر تغيّر السؤال بس.");
       const c = s.cells[a.cell];
       if (!Number.isInteger(a.cell) || !c) return fail("خلية غير معروفة.");
       if (c.owner !== null) return fail("هذه الخلية محجوزة.");
       const by = s.picker === null ? "المقدّم" : teamName(s.picker);
-      return { ok: true, state: { ...s, stage: "ready", cell: a.cell, question: null, questionShown: false, answerShown: false, history: log(`${by} اختار حرف «${c.letter}»`) } };
+      return { ok: true, state: { ...s, stage: "ready", cell: a.cell, question: null, questionShown: false, answerShown: false, tried: [false, false], responder: null, history: log(`${by} اختار حرف «${c.letter}»`) } };
     }
     case "load": {
-      if (s.stage !== "ready") return fail("اختر الحرف أولًا.");
+      if (s.stage !== "ready" && s.stage !== "buzzing") return fail("اختر الحرف أولًا.");
       const text = String(a.question?.text ?? "").trim();
       if (!text) return fail("اكتب السؤال.");
       // A swapped question starts hidden and fresh; the one it replaces counts as used.
@@ -214,19 +214,20 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
       return { ok: true, state: { ...s, questionShown: true } };
     case "open-buzzers":
       if (s.stage !== "ready" || !s.question) return fail("حمّل السؤال أولًا.");
-      return { ok: true, state: { ...s, stage: "buzzing", questionShown: true, locked: true, tried: [false, false], responder: null } };
+      // Buzzers open straight after a letter is picked; the letter locks at the first press.
+      return { ok: true, state: { ...s, stage: "buzzing", tried: [false, false], responder: null } };
     case "buzz": {
       if (s.stage !== "buzzing") return fail("الأزرار مغلقة.");
       const team = lettersTeamOf(s, a.playerId);
       if (team === null) return fail("أنت لست في هذه اللعبة.");
       if (s.tried[team]) return fail("فريقك أجاب على هذا السؤال.");
-      return { ok: true, state: { ...s, stage: "answering", responder: { team, playerId: a.playerId }, history: log(`ضغط أولًا: ${name(a.playerId)}`) } };
+      return { ok: true, state: { ...s, stage: "answering", locked: true, responder: { team, playerId: a.playerId }, history: log(`ضغط أولًا: ${name(a.playerId)}`) } };
     }
     case "set-responder":
       if (s.stage !== "buzzing") return fail("الأزرار ليست مفتوحة.");
       if (a.team !== 0 && a.team !== 1) return fail("اختر الفريق.");
       if (s.tried[a.team]) return fail("هذا الفريق أجاب على هذا السؤال.");
-      return { ok: true, state: { ...s, stage: "answering", responder: { team: a.team, playerId: null } } };
+      return { ok: true, state: { ...s, stage: "answering", locked: true, responder: { team: a.team, playerId: null } } };
     case "judge": {
       if (s.stage !== "answering" || !s.responder || s.cell === null) return fail("لا يوجد فريق يجيب.");
       const team = s.responder.team;
@@ -290,7 +291,8 @@ export function lettersPublic(s: LettersState, players: Player[]): LettersPublic
     cells: s.cells,
     picker: s.picker,
     cell: s.cell,
-    question: s.questionShown && s.question ? s.question.text : null,
+    // حروف never shows the question on the TV: the host reads it out.
+    question: null,
     answer: s.answerShown && s.question ? s.question.answer : null,
     responder: s.responder ? { team: s.responder.team, playerName: players.find((p) => p.id === s.responder!.playerId)?.name ?? null } : null,
     tried: s.tried,
