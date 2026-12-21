@@ -8,6 +8,7 @@ import { registerChallengeHandlers } from "./src/challenge/server/handlers";
 import { filePersistence, pgPersistence, type Persistence } from "./src/challenge/server/persistence";
 import { mediaHandler } from "./src/challenge/server/media";
 import { openStore } from "./src/challenge/server/store";
+import { siteGate } from "./src/server/siteGate";
 import { registerSocketHandlers } from "./src/server/socketHandlers";
 import type { ClientToServerEvents, ServerToClientEvents, SocketData } from "./src/shared/types";
 
@@ -52,8 +53,11 @@ async function openChallengeStore() {
 app.prepare().then(async () => {
   // Set below once saved games are loaded; until then uploads aren't served.
   let media: ReturnType<typeof mediaHandler> | null = null;
+  // A password on the whole site (buzzers stay open). Defaults to the host password.
+  const sitePassword = (process.env.SITE_PASSWORD ?? process.env.CHALLENGE_HOST_PASSWORD ?? "").trim() || null;
   const httpServer = createServer((req, res) => {
     void (async () => {
+      if (await siteGate(req, res, sitePassword, !dev)) return;
       if (media && (await media(req, res))) return;
       await handle(req, res);
     })();

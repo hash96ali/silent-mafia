@@ -26,7 +26,8 @@ Host toggles each role in the lobby. Mafia, Citizen and (optionally) Doctor / De
 `render.yaml` deploys to [Render](https://render.com) as a single Node web service on the **free** plan. Push the repo to GitHub, then in Render choose **New → Blueprint** and pick the repo. The free plan sleeps after 15 minutes without visitors (the first visit then takes about a minute) and has no disk, so the challenge games save to a free [Neon](https://neon.tech) Postgres database. In the service's Environment settings set:
 
 - **`DATABASE_URL`**: the Neon connection string. Without it, saved games and the question bank are lost whenever the server sleeps.
-- **`CHALLENGE_HOST_PASSWORD`**: anyone who wants to start a session on `/host` needs it.
+- **`CHALLENGE_HOST_PASSWORD`**: the site's password. Every page asks for it once per browser (a cookie keeps it for a year), and it is needed to start a session on `/host`. The players' buzzers (`/buzz/…`, opened from the QR code) never ask for it.
+- **`SITE_PASSWORD`** (optional): a different password for the site's door, if it shouldn't be the host password.
 
 The tables are created on first start. Locally, with no `DATABASE_URL`, games are saved to `data/` instead. Any host that runs a long-lived Node process with WebSockets works the same way (`npm ci --include=dev && npm run build`, then `npm start`). Serverless hosts such as Vercel won't work, because the game server must stay running.
 

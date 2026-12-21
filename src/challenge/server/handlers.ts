@@ -3,6 +3,7 @@ import type { Namespace, Server, Socket } from "socket.io";
 import type { Ack, ChallengeSession, ClientToServer, ServerToClient, SessionAction } from "../shared/types";
 import { buzz, buzzView, createSession, hostView, newCode, publicView, reduceSession, sessionDeadline } from "./session";
 import type { Store } from "./store";
+import { hasPass } from "../../server/siteGate";
 
 type Data = { code?: string; role?: "host" | "display" | "buzz"; playerId?: string };
 type NS = Namespace<ClientToServer, ServerToClient, Record<string, never>, Data>;
@@ -29,6 +30,8 @@ const room = (role: "host" | "display" | "buzz", code: string) => `${role}:${cod
 export function registerChallengeHandlers(io: Server, store: Store, opts: { hostPassword?: string } = {}): NS {
   // Online, only someone with the password can start a session (and so edit the question bank).
   const hostPassword = opts.hostPassword?.trim() || null;
+  // A browser that already entered the same password at the site's door needn't type it again.
+  const passedGate = (sock: Sock) => hostPassword !== null && hasPass(sock.handshake.headers.cookie, hostPassword);
   const ns = io.of("/challenge") as unknown as NS;
 
   /** One pending server action per session, such as passing the turn when time runs out. */
@@ -80,12 +83,12 @@ export function registerChallengeHandlers(io: Server, store: Store, opts: { host
 
   ns.on("connection", (sock: Sock) => {
     sock.on("host:info", (ackRaw) => {
-      safe<{ passwordRequired: boolean }>(ackRaw)({ ok: true, data: { passwordRequired: hostPassword !== null } });
+      safe<{ passwordRequired: boolean }>(ackRaw)({ ok: true, data: { passwordRequired: hostPassword !== null && !passedGate(sock) } });
     });
 
     sock.on("host:create", (p, ackRaw) => {
       const ack = safe<{ code: string; token: string }>(ackRaw);
-      if (hostPassword !== null && (typeof p?.password !== "string" || !sameToken(p.password, hostPassword))) {
+      if (hostPassword !== null && !passedGate(sock) && (typeof p?.password !== "string" || !sameToken(p.password, hostPassword))) {
         return ack({ ok: false, error: "كلمة السر غير صحيحة." });
       }
       const s = createSession(newCode((c) => store.has(c)), Date.now());

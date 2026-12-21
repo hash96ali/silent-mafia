@@ -16,6 +16,7 @@ services:
       # Neon connection string. Set its value in the Render dashboard.
       - key: DATABASE_URL
         sync: false
-      # Host password for /host. Set its value in the Render dashboard.
+      # The site's password (every page but the buzzers asks for it, and /host
+      # needs it to start a session). Set its value in the Render dashboard.
       - key: CHALLENGE_HOST_PASSWORD
         sync: false
