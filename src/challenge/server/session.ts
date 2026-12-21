@@ -14,6 +14,7 @@ import type {
   BuiltGameId,
   BuzzView,
   ChallengeSession,
+  GameStatus,
   HostView,
   Player,
   PublicView,
