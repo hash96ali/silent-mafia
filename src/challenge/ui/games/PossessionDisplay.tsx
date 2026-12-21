@@ -72,7 +72,7 @@ function Side({ view, s, team, claim, miss }: { view: PublicView; s: PossessionP
       <p className="text-[2.6vw] leading-none font-black" style={{ color, textShadow: `0 0 2.4vh ${color}` }}>
         {view.teams[team].name}
       </p>
-      <div className="flex items-end gap-[1.6vw]">
+      <div className="flex items-end gap-[1.2vw]">
         {s.lineup[team].map((p) => (
           <Tower
             key={p.id}
@@ -138,7 +138,7 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
         <rect x="12" y="248" width="96" height="10" rx="3" fill={color} opacity="0.9" />
       </svg>
       <span
-        className="mt-[1vh] min-w-[11vw] rounded-[0.9vw] px-[1vw] py-[0.6vh] text-center text-[1.9vw] leading-tight font-black transition-colors duration-300"
+        className="mt-[1vh] min-w-[10vw] rounded-[0.9vw] px-[1vw] py-[0.6vh] text-center text-[1.9vw] leading-tight font-black transition-colors duration-300"
         style={turn ? { background: color, color: "#04100a", boxShadow: `0 0 4vh ${color}` } : { background: "rgb(2 12 7 / 0.85)", border: `0.15vw solid ${color}66`, color: p.marked ? "#bbf7d0" : "#fff" }}
       >
         {p.name}
@@ -166,13 +166,15 @@ function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: nu
   const danger = answering && sec <= 3;
   const tone = danger ? "#fb7185" : color;
   return (
-    <div className="relative mb-[12vh] flex size-[24vh] shrink-0 items-center justify-center self-end">
+    <div className={`relative flex shrink-0 items-center justify-center self-end transition-all duration-500 ${answering ? "mb-[8vh] size-[36vh]" : "mb-[12vh] size-[24vh]"}`}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" style={{ filter: `drop-shadow(0 0 2vh ${tone})` }}>
-        <circle cx="50" cy="50" r={r} fill="#020a06" stroke={`${tone}44`} strokeWidth="6" />
-        {answering && <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />}
+        <circle cx="50" cy="50" r={r} fill="#020a06" stroke={`${tone}44`} strokeWidth={answering ? 8 : 6} />
+        {answering && <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />}
       </svg>
       {answering ? (
-        <span className={`relative text-[11vh] leading-none font-black tabular-nums ${danger ? "text-rose-300" : "text-white"}`}>{fmtTime(sec)}</span>
+        <span className={`relative text-[18vh] leading-none font-black tabular-nums ${danger ? "tv-pulse text-rose-300" : "text-white"}`} style={{ textShadow: `0 0 4vh ${tone}` }}>
+          {fmtTime(sec)}
+        </span>
       ) : s.stage === "buzzing" ? (
         <Zap className="tv-pulse relative size-[11vh]" style={{ color: GREEN, filter: `drop-shadow(0 0 2vh ${GREEN})` }} fill={GREEN} />
       ) : (
