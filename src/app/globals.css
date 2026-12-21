@@ -416,3 +416,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ps-wave, .ps-raise, .ps-fall, .ps-beam, .ps-turn { animation: none; }
 }
+
+/* The phone buzzer: a game-show stand with a plunger button. */
+.bz-plunger { transition: transform 0.08s ease-out; }
+.bz-stand:active .bz-plunger.bz-ready { transform: translateY(14px) scaleY(0.9); }
+.bz-ready { animation: bz-breathe 1.2s ease-in-out infinite; }
+.bz-blink { animation: bz-blink 0.7s steps(1) infinite; }
+@keyframes bz-breathe {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+@keyframes bz-blink {
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bz-ready, .bz-blink { animation: none; }
+}

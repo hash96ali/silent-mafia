@@ -259,6 +259,8 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
       if (lt.stage === "buzzing") state = lt.tried[myTeam] ? "locked" : "open";
       else if (lt.stage === "answering" && lt.responder) {
         state = lt.responder.playerId === player.id || (lt.responder.playerId === null && lt.responder.team === myTeam) ? "mine" : "other";
+        // The answer countdown, when the host has the timer running.
+        if (state === "mine" && lt.timer.startedAt !== null) timer = lt.timer;
         responder = s.players.find((p) => p.id === lt.responder!.playerId)?.name ?? s.teams[lt.responder.team].name;
       }
     }

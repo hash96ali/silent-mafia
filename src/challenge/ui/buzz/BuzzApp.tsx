@@ -41,7 +41,7 @@ function PickName({ code, onPick }: { code: string; onPick: (id: string) => void
   }, [code]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 p-6" style={{ background: "#0a0907" }}>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 p-6" style={{ background: BG }}>
       <h1 className="pt-8 text-center text-3xl font-black text-white">من أنت؟</h1>
       {error && <p className="text-center text-rose-400">{error}</p>}
       {!roster && !error && <p className="text-center text-neutral-500">جارٍ التحميل…</p>}
@@ -73,9 +73,15 @@ function PickName({ code, onPick }: { code: string; onPick: (id: string) => void
   );
 }
 
-const GREEN = "#4ade80";
-const MUTED = "#4a4238";
-const BG = "#0a0907";
+/** The podium's look: a game-show stand with a big plunger button on top. */
+const BG = "linear-gradient(180deg, #1b0b2e 0%, #0b0614 60%, #000 100%)";
+const LIGHTS = 10;
+/** The plunger's colour per state: red to press, green when it's your turn, grey otherwise. */
+const PLUNGER = {
+  open: { top: "#fecaca", mid: "#ef4444", low: "#991b1b", glow: "#ef4444" },
+  mine: { top: "#bbf7d0", mid: "#22c55e", low: "#166534", glow: "#22c55e" },
+  off: { top: "#71717a", mid: "#3f3f46", low: "#18181b", glow: "transparent" },
+};
 
 function Buzzer({ code, playerId, onSwitch }: { code: string; playerId: string; onSwitch: () => void }) {
   const { view, conn } = useBuzz(code, playerId);
@@ -103,6 +109,7 @@ function Buzzer({ code, playerId, onSwitch }: { code: string; playerId: string; 
   const team = view.team.color;
   const open = view.state === "open";
   const mine = view.state === "mine";
+  const live = open || mine;
   const press = async () => {
     if (!open || pressing) return;
     setPressing(true);
@@ -113,7 +120,9 @@ function Buzzer({ code, playerId, onSwitch }: { code: string; playerId: string; 
   const left = timer ? remaining(timer, now) : null;
   const secs = left === null ? null : Math.ceil(left / 1000);
   const frac = timer && left !== null ? left / timer.durationMs : 1;
-  const ring = open ? team : mine ? GREEN : MUTED;
+  const lit = mine && timer ? Math.ceil(frac * LIGHTS) : live ? LIGHTS : 0;
+  const plunger = open ? PLUNGER.open : mine ? PLUNGER.mine : PLUNGER.off;
+  const accent = open ? "#fb923c" : mine ? "#4ade80" : "#6b5f7a";
   const word = open ? "اضغط" : mine ? "دورك" : view.state === "locked" ? "مقفل" : "انتظر";
   const sub = open
     ? "الأسرع يجاوب"
@@ -124,50 +133,46 @@ function Buzzer({ code, playerId, onSwitch }: { code: string; playerId: string; 
         : view.state === "locked"
           ? (view.note ?? "فريقك جاوب")
           : (view.note ?? (view.gameName ? "السؤال جاي" : "لا توجد لعبة على الشاشة"));
-  const R = 46;
-  const C = 2 * Math.PI * R;
 
   return (
-    <main
-      className="flex min-h-dvh flex-col items-center justify-between p-6 text-center select-none"
-      style={{ background: `radial-gradient(70% 45% at 50% 52%, ${open || mine ? ring + "22" : "#1a160f"}, ${BG} 75%)` }}
-    >
+    <main className="flex min-h-dvh flex-col items-center justify-between overflow-hidden p-6 text-center select-none" style={{ background: BG }}>
       <header className="w-full pt-2">
         <p className="text-3xl leading-tight font-black text-white">{view.me.name}</p>
-        <p className="text-lg font-bold" style={{ color: team }}>
+        <p className="text-lg font-bold" style={{ color: team, textShadow: `0 0 12px ${team}88` }}>
           {view.team.name}
         </p>
         {view.gameName && <p className="mt-1 text-xs text-neutral-500">{view.gameName}</p>}
       </header>
 
-      <div className="flex flex-col items-center gap-6">
-        <button
-          type="button"
-          onPointerDown={press}
-          disabled={!open}
-          aria-label="زر الإجابة"
-          className={`relative flex aspect-square w-[76vw] max-w-sm items-center justify-center rounded-full transition-transform duration-150 active:scale-95 ${open ? "tv-pulse" : ""}`}
+      <button type="button" onPointerDown={press} disabled={!open} aria-label="زر الإجابة" className="bz-stand flex w-[80vw] max-w-sm flex-col items-center">
+        {/* The plunger: sinks into the collar when pressed. */}
+        <span
+          className={`bz-plunger relative z-[2] block h-[32vw] max-h-[150px] w-[62vw] max-w-[290px] ${open ? "bz-ready" : ""}`}
+          style={{
+            borderRadius: "999px 999px 22px 22px",
+            background: `radial-gradient(circle at 50% 25%, ${plunger.top}, ${plunger.mid} 42%, ${plunger.low} 92%)`,
+            boxShadow: `inset 0 -14px 20px rgb(0 0 0 / 0.45), inset 0 10px 16px rgb(255 255 255 / ${live ? 0.4 : 0.12}), 0 0 ${live ? 56 : 0}px ${plunger.glow}`,
+          }}
         >
-          <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-            <circle cx="50" cy="50" r={R} fill={open || mine ? `${ring}14` : "transparent"} stroke={mine && timer ? `${GREEN}33` : ring} strokeWidth="2.6" style={open || mine ? { filter: `drop-shadow(0 0 4px ${ring})` } : undefined} />
-            {mine && timer && (
-              <circle cx="50" cy="50" r={R} fill="none" stroke={GREEN} strokeWidth="2.6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear", filter: `drop-shadow(0 0 4px ${GREEN})` }} />
-            )}
-          </svg>
-          <span className="relative text-6xl font-black" style={open || mine ? { color: "#fff", textShadow: `0 0 24px ${ring}` } : { color: "#8c8072" }}>
-            {word}
+          <span className="absolute inset-x-[22%] top-[9%] h-[26%] rounded-full" style={{ background: `linear-gradient(180deg, rgb(255 255 255 / ${live ? 0.65 : 0.18}), transparent)` }} />
+        </span>
+        <span className="z-[1] -mt-1.5 block h-6 w-[72vw] max-w-[330px] rounded-lg" style={{ background: "linear-gradient(180deg, #e5e7eb, #6b7280)", boxShadow: "0 6px 10px rgb(0 0 0 / 0.6)" }} />
+        {/* The stand's front: lights, the word, and the countdown lights. */}
+        <span
+          className="mt-1 flex w-full flex-col items-center justify-center gap-3 rounded-[10px_10px_24px_24px] border-[3px] px-4 py-7"
+          style={{ borderColor: accent, background: "linear-gradient(180deg, #2d1b4e, #140a24)", boxShadow: live ? `0 0 34px ${accent}77, inset 0 0 30px ${accent}22` : "none" }}
+        >
+          <Lights lit={lit} blink={open} />
+          <span className="text-6xl leading-none font-black" style={{ color: live ? "#fff" : "#8b7f99", textShadow: live ? `0 0 22px ${accent}` : "none" }}>
+            {secs !== null ? <bdi className="tabular-nums">{secs}</bdi> : word}
           </span>
-        </button>
-        <p className="min-h-8 text-xl font-black" style={{ color: open || mine ? ring : "#8c8072" }}>
-          {sub}
-          {secs !== null && (
-            <>
-              {" · "}
-              <bdi className="tabular-nums">{secs}</bdi>
-            </>
-          )}
-        </p>
-      </div>
+          <Lights lit={lit} blink={open} />
+        </span>
+      </button>
+
+      <p className="min-h-8 text-xl font-black" style={{ color: live ? accent : "#8b7f99" }}>
+        {sub}
+      </p>
 
       <footer className="w-full">
         <p className="mb-2 min-h-5 text-sm text-neutral-400">{conn !== "live" ? "إعادة الاتصال…" : ""}</p>
@@ -176,5 +181,23 @@ function Buzzer({ code, playerId, onSwitch }: { code: string; playerId: string; 
         </button>
       </footer>
     </main>
+  );
+}
+
+/** A row of bulbs; while answering they go out one by one as the time runs down. */
+function Lights({ lit, blink }: { lit: number; blink: boolean }) {
+  return (
+    <span className="flex gap-2" dir="ltr">
+      {Array.from({ length: LIGHTS }, (_, i) => {
+        const on = i < lit;
+        return (
+          <i
+            key={i}
+            className={`block size-3 rounded-full ${on && blink ? "bz-blink" : ""}`}
+            style={{ background: on ? "#fde68a" : "#3b2f4d", boxShadow: on ? "0 0 10px #fbbf24" : "none", animationDelay: `${(i % 2) * 0.35}s` }}
+          />
+        );
+      })}
+    </span>
   );
 }
