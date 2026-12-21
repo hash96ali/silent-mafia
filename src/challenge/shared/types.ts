@@ -24,6 +24,13 @@ export type Timer = { durationMs: number; startedAt: number | null; remainingMs:
 
 export type HistoryEntry = { at: number; round: number; text: string };
 
+/** How hard a bank question is. ٩٠+ plays one level per match, picked before it starts. */
+export type Level = "easy" | "medium" | "hard" | "insane";
+export const LEVELS: Level[] = ["easy", "medium", "hard", "insane"];
+export const LEVEL_NAMES: Record<Level, string> = { easy: "سهل", medium: "متوسط", hard: "صعب", insane: "فل حنكه" };
+/** A question fits a match's level when they match, or when either has no level yet. */
+export const fitsLevel = (q: { level?: Level }, level: Level | undefined): boolean => !level || !q.level || q.level === level;
+
 /** A question in the shared bank, always tied to one game (and subcategory). */
 export type Question = {
   id: string;
@@ -39,10 +46,12 @@ export type Question = {
   media?: string | null;
   /** One image per item, same order as items (club logos for مسيرة لاعب). */
   itemMedia?: (string | null)[];
+  /** Missing on questions not given a level yet: those are drawn at every level. */
+  level?: Level;
   createdAt: number;
 };
 
-export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[] };
+export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[]; level?: Level | null };
 
 /** Game states, keyed by game. Games not built yet have no entry. */
 export type GameStates = { sinJeem: SinJeemState; football: FootballState; letters: LettersState; top10: Top10State; possession: PossessionState };

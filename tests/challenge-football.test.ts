@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { footballDeadline, habdScore, initFootball, reduceFootball, resetFootball, type FootballCtx } from "@/challenge/features/football/logic";
 import { footballPublic } from "@/challenge/features/football/public";
 import type { FootballAction, FootballState, SubActions, SubId } from "@/challenge/features/football/types";
-import type { Player } from "@/challenge/shared/types";
+import { fitsLevel, LEVEL_NAMES, type Player } from "@/challenge/shared/types";
 
 const players: Player[] = [
   { id: "a1", name: "علي", team: 0 },
@@ -30,7 +30,7 @@ const sub = <K extends SubId>(id: K, action: SubActions[K]) => ({ type: "sub", s
 /** A started game with only `subs` selected, and the first one open. */
 function started(subs: SubId[]): FootballState {
   let s = initFootball();
-  s = run(s, { type: "configure", selected: subs, lineup: [["a1", "a2"], ["b1", "b2"]] });
+  s = run(s, { type: "configure", selected: subs, lineup: [["a1", "a2"], ["b1", "b2"]], level: "medium" });
   s = run(s, { type: "start" });
   s = run(s, { type: "open", sub: subs[0] });
   return run(s, { type: "rules", show: false });
@@ -41,7 +41,7 @@ describe("Football Information session", () => {
     const s = initFootball();
     expect(refuse(s, { type: "configure", lineup: [["a1", "b1"], []] })).toContain("مو من هذا الفريق");
     expect(refuse(s, { type: "configure", lineup: [["a1"], ["b1", "b2", "b3"]] })).toContain("اثنين");
-    const one = run(s, { type: "configure", lineup: [["a1"], ["b1", "b2"]] });
+    const one = run(s, { type: "configure", lineup: [["a1"], ["b1", "b2"]], level: "easy" });
     expect(refuse(one, { type: "start" })).toContain("اثنين");
   });
 
@@ -53,14 +53,14 @@ describe("Football Information session", () => {
     s = run(s, { type: "pause" });
     expect(refuse(s, sub("habd", { type: "show-question" }))).toContain("متوقفة");
     s = run(s, { type: "resume" });
-    const fresh = run(run(initFootball(), { type: "configure", selected: ["habd"], lineup: [["a1", "a2"], ["b1", "b2"]] }), { type: "start" });
+    const fresh = run(run(initFootball(), { type: "configure", selected: ["habd"], lineup: [["a1", "a2"], ["b1", "b2"]], level: "medium" }), { type: "start" });
     expect(refuse(fresh, { type: "open", sub: "bank" })).toContain("غير مختارة");
   });
 });
 
 describe("rules screen", () => {
   it("shows a round type's rules first and waits for the host to begin", () => {
-    let s = run(initFootball(), { type: "configure", selected: ["who"], lineup: [["a1", "a2"], ["b1", "b2"]] });
+    let s = run(initFootball(), { type: "configure", selected: ["who"], lineup: [["a1", "a2"], ["b1", "b2"]], level: "medium" });
     s = run(run(s, { type: "start" }), { type: "open", sub: "who" });
     expect(footballPublic(s, players).briefing).toBe(true);
     expect(refuse(s, sub("who", { type: "start" }))).toContain("القوانين");
@@ -116,7 +116,7 @@ describe("الهبد", () => {
   });
 
   it("finishes after the configured rounds", () => {
-    let s = run(initFootball(), { type: "configure", selected: ["habd", "who"], lineup: [["a1", "a2"], ["b1", "b2"]], totals: { habd: 2 } });
+    let s = run(initFootball(), { type: "configure", selected: ["habd", "who"], lineup: [["a1", "a2"], ["b1", "b2"]], totals: { habd: 2 }, level: "easy" });
     s = run(run(run(s, { type: "start" }), { type: "open", sub: "habd" }), { type: "rules", show: false });
     for (let r = 0; r < 2; r++) {
       s = run(s, sub("habd", { type: "load", question: { id: null, text: `س${r}`, answer: 10, notes: "" } }));
@@ -381,7 +381,7 @@ describe("بنك", () => {
   });
 
   it("option B: 2 turns each; a tie is 3 points each", () => {
-    let s = run(initFootball(), { type: "configure", selected: ["bank"], lineup: [["a1", "a2"], ["b1", "b2"]] });
+    let s = run(initFootball(), { type: "configure", selected: ["bank"], lineup: [["a1", "a2"], ["b1", "b2"]], level: "medium" });
     s = run(run(run(s, { type: "start" }), { type: "open", sub: "bank" }), { type: "rules", show: false });
     s = run(s, sub("bank", { type: "configure", mode: "B", turnSec: 60 }));
     for (const amount of [8, 4, 4, 8]) s = turn(s, amount);
@@ -473,5 +473,27 @@ describe("reset", () => {
     s = run(s, sub("career", { type: "award", team: 1 }));
     const r = resetFootball(s);
     expect(r).toMatchObject({ status: "setup", scores: [0, 0], selected: ["habd", "career"], lineup: [["a1", "a2"], ["b1", "b2"]], current: null });
+  });
+});
+
+describe("levels", () => {
+  const setup = (): FootballState => run(initFootball(), { type: "configure", selected: ["habd"], lineup: [["a1", "a2"], ["b1", "b2"]] });
+
+  it("needs a level before the match starts, and keeps it through a reset", () => {
+    let s = setup();
+    expect(refuse(s, { type: "start" })).toContain("المستوى");
+    expect(refuse(s, { type: "configure", level: "x" as never })).toContain("مستوى");
+    s = run(s, { type: "configure", level: "insane" });
+    s = run(s, { type: "start" });
+    expect(s.level).toBe("insane");
+    expect(refuse(s, { type: "configure", level: "easy" })).toContain("قبل بدء");
+    expect(resetFootball(s).level).toBe("insane");
+  });
+
+  it("draws only questions of the match's level, plus ones with no level", () => {
+    const qs = [{ level: "easy" as const }, { level: "insane" as const }, {}];
+    expect(qs.filter((q) => fitsLevel(q, "insane"))).toEqual([{ level: "insane" }, {}]);
+    expect(qs.filter((q) => fitsLevel(q, undefined))).toHaveLength(3);
+    expect(LEVEL_NAMES.insane).toBe("فل حنكه");
   });
 });

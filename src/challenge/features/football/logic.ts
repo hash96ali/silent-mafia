@@ -1,5 +1,5 @@
 import { makeTimer, pauseTimer, remaining, resetTimer, startTimer } from "../../shared/timer";
-import type { Player, Team, TeamIndex, Timer } from "../../shared/types";
+import { LEVELS, type Player, type Team, type TeamIndex, type Timer } from "../../shared/types";
 import type {
   BankQuestion,
   ActingAction,
@@ -117,6 +117,7 @@ export function resetFootball(s: FootballState): FootballState {
     ...initFootball(),
     selected: s.selected,
     lineup: s.lineup,
+    ...(s.level ? { level: s.level } : {}),
     subs: {
       habd: initHabd(t.habd.total),
       acting: initActing(t.acting.total, t.acting.list),
@@ -634,6 +635,10 @@ export function reduceFootball(s: FootballState, a: FootballAction, ctx: Footbal
         if (new Set([...l0, ...l1]).size !== l0.length + l1.length) return fail("لاعب مكرر.");
         next.lineup = [[...l0], [...l1]];
       }
+      if (a.level !== undefined) {
+        if (!LEVELS.includes(a.level)) return fail("مستوى غير معروف.");
+        next.level = a.level;
+      }
       if (a.totals) {
         for (const [id, n] of Object.entries(a.totals) as [SubId, number][]) {
           if (!SUB_IDS.includes(id) || id === "bank") return fail("فئة غير معروفة.");
@@ -646,6 +651,7 @@ export function reduceFootball(s: FootballState, a: FootballAction, ctx: Footbal
     }
     case "start":
       if (s.status !== "setup") return fail("اللعبة بدأت بالفعل.");
+      if (!s.level) return fail("اختر المستوى.");
       if (!s.selected.length) return fail("اختر فئة واحدة على الأقل.");
       if (s.lineup[0].length !== 2 || s.lineup[1].length !== 2) return fail("كل فريق يحتاج لاعبين اثنين.");
       return { ok: true, state: { ...s, status: "playing", history: [{ at: now, round: 0, text: "بدأت \u206690+\u2069" }] } };

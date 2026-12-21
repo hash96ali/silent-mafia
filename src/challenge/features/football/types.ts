@@ -1,4 +1,4 @@
-import type { GameStatus, HistoryEntry, TeamIndex, Timer } from "../../shared/types";
+import type { GameStatus, HistoryEntry, Level, TeamIndex, Timer } from "../../shared/types";
 
 /**
  * معلومات كورة: one game made of up to 8 subcategories. The selected ones
@@ -263,11 +263,13 @@ export type FootballState = {
   briefing?: boolean;
   /** Bank items already drawn this match, so random draws don't repeat. */
   drawn?: string[];
+  /** The match's level, picked before it starts. Bank draws only take questions of this level (or with none). */
+  level?: Level;
   subs: SubStates;
 };
 
 export type FootballAction =
-  | { type: "configure"; selected?: SubId[]; lineup?: [string[], string[]]; totals?: Partial<Record<SubId, number>> }
+  | { type: "configure"; selected?: SubId[]; lineup?: [string[], string[]]; totals?: Partial<Record<SubId, number>>; level?: Level }
   | { type: "start" }
   | { type: "pause" }
   | { type: "resume" }

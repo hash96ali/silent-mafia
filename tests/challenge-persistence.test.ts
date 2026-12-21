@@ -91,3 +91,18 @@ describe("media", () => {
     expect(await p.readMedia("c".repeat(24))).toBeNull();
   });
 });
+
+describe("question levels", () => {
+  it("keeps a valid level, drops an unknown one, and clears it on edit", async () => {
+    const { noPersistence } = await import("@/challenge/server/persistence");
+    const store = await openStore(noPersistence);
+    const base = { game: "football" as const, sub: "habd", text: "كم؟", answer: "3", hint: "", notes: "" };
+    const a = store.saveQuestion({ ...base, level: "insane" });
+    const b = store.saveQuestion({ ...base, level: "nope" as never });
+    if (!a.ok || !b.ok) throw new Error("save failed");
+    expect(store.content().find((q) => q.id === a.id)?.level).toBe("insane");
+    expect(store.content().find((q) => q.id === b.id)).not.toHaveProperty("level");
+    store.saveQuestion({ ...base, id: a.id, level: null });
+    expect(store.content().find((q) => q.id === a.id)).not.toHaveProperty("level");
+  });
+});

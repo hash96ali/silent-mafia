@@ -19,7 +19,7 @@ import type {
   Question,
   QuestionDraft,
 } from "../../shared/types";
-import { GAME_NAMES } from "../../shared/types";
+import { GAME_NAMES, LEVEL_NAMES, LEVELS, type Level } from "../../shared/types";
 import {
   call,
   saveLogo,
@@ -78,7 +78,7 @@ export function ContentPanel({ view }: { view: HostView }) {
     const d = { ...draft, game, sub, text: named ? draft.answer : draft.text };
     const res = await call<{ id: string }>("content:save", d);
     report(res);
-    if (res.ok) setDraft(empty(game, sub));
+    if (res.ok) setDraft({ ...empty(game, sub), level: draft.level });
   }
 
   async function upload(file: File | undefined) {
@@ -103,6 +103,7 @@ export function ContentPanel({ view }: { view: HostView }) {
       items: q.game === "top10" ? Array.from({ length: 10 }, (_, i) => q.items?.[i] ?? "") : (q.items ?? []),
       media: q.media ?? null,
       itemMedia: q.itemMedia ?? [],
+      level: q.level ?? null,
     });
   };
   const pics = draft.itemMedia ?? [];
@@ -401,6 +402,24 @@ export function ContentPanel({ view }: { view: HostView }) {
               />
             </Labeled>
           )}
+          {football && (
+            <Labeled label="المستوى">
+              <select
+                className={field}
+                value={draft.level ?? ""}
+                onChange={(e) =>
+                  setDraft({ ...draft, level: (e.target.value || null) as Level | null })
+                }
+              >
+                <option value="">بدون مستوى (ينسحب في كل المستويات)</option>
+                {LEVELS.map((lv) => (
+                  <option key={lv} value={lv}>
+                    {LEVEL_NAMES[lv]}
+                  </option>
+                ))}
+              </select>
+            </Labeled>
+          )}
           <Labeled label="ملاحظة للمقدّم فقط (اختياري)">
             <input
               className={field}
@@ -443,7 +462,14 @@ export function ContentPanel({ view }: { view: HostView }) {
               className="flex items-start gap-3 rounded-xl border border-white/5 bg-black/20 p-3"
             >
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-white">{q.text}</p>
+                <p className="font-bold text-white">
+                  {q.level && (
+                    <span className="me-2 rounded-full bg-white/10 px-2 py-0.5 text-xs text-neutral-300">
+                      {LEVEL_NAMES[q.level]}
+                    </span>
+                  )}
+                  {q.text}
+                </p>
                 {q.answer && q.answer !== q.text && (
                   <p className="mt-1 text-sm text-emerald-300">{q.answer}</p>
                 )}

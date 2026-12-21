@@ -3,7 +3,7 @@ import { initLetters } from "../features/letters/logic";
 import { initSinJeem } from "../features/sin-jeem/logic";
 import { initPossession } from "../features/possession/logic";
 import { initTop10 } from "../features/top10/logic";
-import type { ChallengeSession, GameId, Question, QuestionDraft } from "../shared/types";
+import { LEVELS, type ChallengeSession, type GameId, type Question, type QuestionDraft } from "../shared/types";
 import type { Persistence } from "./persistence";
 import { newId } from "./session";
 
@@ -111,13 +111,18 @@ export async function openStore(persistence: Persistence, log: (msg: string) => 
         ...cleanItems(d.items, d.itemMedia),
         media: typeof d.media === "string" && /^[a-f0-9]{24}$/.test(d.media) ? d.media : null,
       };
+      const level = d.level && LEVELS.includes(d.level) ? d.level : undefined;
       let id = d.id;
       if (id) {
         if (!content.some((q) => q.id === id)) return { ok: false, error: "السؤال غير موجود." };
-        content = content.map((q) => (q.id === id ? { ...q, ...clean } : q));
+        content = content.map((q) => {
+          if (q.id !== id) return q;
+          const { level: _old, ...rest } = q;
+          return level ? { ...rest, ...clean, level } : { ...rest, ...clean };
+        });
       } else {
         id = newId();
-        content = [...content, { id, createdAt: Date.now(), ...clean }];
+        content = [...content, { id, createdAt: Date.now(), ...clean, ...(level ? { level } : {}) }];
       }
       contentDirty = true;
       schedule();

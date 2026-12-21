@@ -39,12 +39,15 @@ import type {
 import { SUB_IDS, SUB_NAMES } from "../../features/football/types";
 import { subBrief } from "../../features/football/rules";
 import { isRunning } from "../../shared/timer";
-import type {
-  HostView,
-  Question,
-  SessionAction,
-  TeamIndex,
-  Timer,
+import {
+  fitsLevel,
+  LEVEL_NAMES,
+  LEVELS,
+  type HostView,
+  type Question,
+  type SessionAction,
+  type TeamIndex,
+  type Timer,
 } from "../../shared/types";
 import { useNow } from "../client";
 import {
@@ -127,6 +130,11 @@ export function FootballHost({
                   finished: "انتهت المباراة",
                 }[s.status]
               }
+              {s.level && (
+                <span className="ms-2 rounded-full bg-white/15 px-2 py-0.5 text-xs font-bold">
+                  {LEVEL_NAMES[s.level]}
+                </span>
+              )}
             </p>
           </div>
           <div className="ms-auto flex flex-wrap gap-2">
@@ -254,10 +262,40 @@ function Setup({
   };
   const allOn = s.selected.length === SUB_IDS.length;
   const lineupOk = s.lineup[0].length === 2 && s.lineup[1].length === 2;
-  const ready = s.selected.length > 0 && lineupOk;
+  const ready = !!s.level && s.selected.length > 0 && lineupOk;
   const rounds = s.selected.reduce((n, id) => n + subTotal(s.subs, id), 0);
 
   return (
+    <div className="flex flex-col gap-5">
+    <section className={`${L.radius} p-4`} style={L.panel}>
+      <h3 className="mb-1 text-xl font-black" style={{ color: L.title }}>
+        المستوى
+      </h3>
+      <p className="mb-3 text-sm" style={{ color: L.muted }}>
+        الأسئلة تنسحب من هذا المستوى بس.
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {LEVELS.map((lv) => {
+          const on = s.level === lv;
+          return (
+            <button
+              key={lv}
+              type="button"
+              onClick={() => go({ type: "configure", level: lv })}
+              className="flex items-center justify-center gap-1.5 rounded-xl border px-3 py-3 text-lg font-black transition"
+              style={
+                on
+                  ? { borderColor: L.link, background: `${L.link}26`, color: L.title }
+                  : L.chipOff
+              }
+            >
+              {on && <Check className="size-4" style={{ color: L.link }} />}
+              {LEVEL_NAMES[lv]}
+            </button>
+          );
+        })}
+      </div>
+    </section>
     <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
       <section>
         <div className="mb-3 flex items-end justify-between">
@@ -407,13 +445,16 @@ function Setup({
           </Btn>
           {!ready && (
             <p className="mt-2 text-center text-xs" style={{ color: L.muted }}>
-              {!s.selected.length
-                ? "اختر فقرة وحدة على الأقل."
-                : "اختر لاعبين اثنين من كل فريق."}
+              {!s.level
+                ? "اختر المستوى."
+                : !s.selected.length
+                  ? "اختر فقرة وحدة على الأقل."
+                  : "اختر لاعبين اثنين من كل فريق."}
             </p>
           )}
         </div>
       </aside>
+    </div>
     </div>
   );
 }
@@ -833,14 +874,22 @@ function BankDraw({
   onPick: (q: Question) => void;
   valid?: (q: Question) => boolean;
 }) {
+  const level = view.games.football.level;
   const pool = view.content.filter(
-    (q) => q.game === "football" && q.sub === subId && (!valid || valid(q)),
+    (q) =>
+      q.game === "football" &&
+      q.sub === subId &&
+      fitsLevel(q, level) &&
+      (!valid || valid(q)),
   );
   const fresh = pool.filter((q) => !used.includes(q.id));
   if (!pool.length)
     return (
       <p className="rounded-xl border border-dashed border-white/15 p-4 text-center text-sm text-neutral-400">
-        بنك {SUB_NAMES[subId]} فاضي. جهّز الأسئلة من تبويب «بنك الأسئلة».
+        {level
+          ? `ما فيه أسئلة «${LEVEL_NAMES[level]}» في بنك ${SUB_NAMES[subId]}.`
+          : `بنك ${SUB_NAMES[subId]} فاضي.`}{" "}
+        جهّز الأسئلة من تبويب «بنك الأسئلة».
       </p>
     );
   const draw = () => {
