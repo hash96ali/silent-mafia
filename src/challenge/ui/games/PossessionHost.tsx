@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, X, Zap } from "lucide-react";
+import { ArrowRight, Ban, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, X, Zap } from "lucide-react";
 import { useState } from "react";
-import { canBuzz } from "../../features/possession/logic";
+import { canBuzz, isBanned } from "../../features/possession/logic";
 import { POSSESSION_TEAM_MAX, type PossessionAction, type PossessionState } from "../../features/possession/types";
 import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
@@ -70,7 +70,7 @@ export function PossessionHost({ view, run, offset, onBack }: { view: HostView; 
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
           <div className="flex flex-col gap-4">
-            <Marks view={view} s={s} />
+            <Marks view={view} s={s} go={go} />
             {s.status === "finished" ? <Finished view={view} s={s} /> : <Play_ view={view} s={s} go={go} />}
           </div>
           <div className="flex flex-col gap-4">
@@ -154,9 +154,10 @@ function Setup({ view, go }: { view: HostView; go: Go }) {
   );
 }
 
-/** Both teams' players with their green marks. */
-function Marks({ view, s }: { view: HostView; s: PossessionState }) {
+/** Both teams' players with their flags, and the host's tools for a cheater. */
+function Marks({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) {
   const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "لاعب";
+  const live = s.status === "playing";
   return (
     <div className="grid grid-cols-2 gap-3">
       {([0, 1] as TeamIndex[]).map((t) => (
@@ -171,10 +172,30 @@ function Marks({ view, s }: { view: HostView; s: PossessionState }) {
             {s.lineup[t].map((id) => {
               const marked = s.marks.includes(id);
               const turn = s.responder?.playerId === id;
+              const banned = live && isBanned(s, id);
               return (
-                <li key={id} className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm ${turn ? "ring-2 ring-white/60" : ""}`} style={{ background: marked ? "rgb(34 197 94 / 0.18)" : "rgb(0 0 0 / 0.2)" }}>
-                  <span className={`inline-block size-4 rounded-full ${marked ? "bg-green-400 shadow-[0_0_10px_#4ade80]" : "border border-white/20"}`} />
+                <li key={id} className={`flex flex-wrap items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm ${turn ? "ring-2 ring-white/60" : ""}`} style={{ background: banned ? "rgb(244 63 94 / 0.15)" : marked ? "rgb(34 197 94 / 0.18)" : "rgb(0 0 0 / 0.2)" }}>
+                  <Flag className={`size-4 ${marked ? "fill-green-400 text-green-300 drop-shadow-[0_0_6px_#4ade80]" : "text-white/20"}`} />
                   <span className={marked ? "font-bold text-green-200" : "text-neutral-200"}>{name(id)}</span>
+                  {banned && <span className="rounded-full bg-rose-500/25 px-2 text-xs text-rose-200">ممنوع {s.stage === "done" ? "السؤال الجاي" : "هالسؤال"}</span>}
+                  {live && (
+                    <span className="ms-auto flex gap-1">
+                      {banned ? (
+                        <Btn className="px-2 py-1 text-xs" onClick={() => go({ type: "unban", playerId: id })}>
+                          إلغاء المنع
+                        </Btn>
+                      ) : (
+                        <ConfirmBtn ask={`منع ${name(id)} من الجواب ${s.stage === "done" ? "في السؤال الجاي" : "في هالسؤال"}؟`} className="px-2 py-1 text-xs" onConfirm={() => go({ type: "ban", playerId: id })}>
+                          <Ban className="size-3.5" /> منع جولة
+                        </ConfirmBtn>
+                      )}
+                      {marked && (
+                        <ConfirmBtn ask={`شيل علم ${name(id)}؟ ما أحد ياخذه.`} className="px-2 py-1 text-xs" onConfirm={() => go({ type: "strip", playerId: id })}>
+                          شيل العلم
+                        </ConfirmBtn>
+                      )}
+                    </span>
+                  )}
                 </li>
               );
             })}

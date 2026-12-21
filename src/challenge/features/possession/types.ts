@@ -12,6 +12,8 @@ import type { GameStatus, HistoryEntry, TeamIndex, Timer } from "../../shared/ty
  *   and again, until someone answers right or the host cancels the question.
  * - The answer timer is for show: it stops at zero and the host judges.
  * - The first team whose players all have a green mark wins.
+ * - Host tools for a cheating player (asked 2026-12-21): bar him from answering for one
+ *   question, or take his mark away (nobody gets it).
  */
 export type PossessionStage =
   | "load" //      no question yet
@@ -58,6 +60,8 @@ export type PossessionState = {
   lastClaim: PossessionClaim | null;
   winner: TeamIndex | null;
   usedQuestionIds: string[];
+  /** Players barred from answering, each for one question (by round number). */
+  bans?: { playerId: string; round: number }[];
 };
 
 export type PossessionAction =
@@ -78,14 +82,21 @@ export type PossessionAction =
   | { type: "reveal-answer" }
   | { type: "cancel-question" }
   | { type: "next-question" }
-  | { type: "timer"; op: "start" | "pause" | "reset" };
+  | { type: "timer"; op: "start" | "pause" | "reset" }
+  /** Cheating: bar the player from answering this question (the next one when none is open). */
+  | { type: "ban"; playerId: string }
+  | { type: "unban"; playerId: string }
+  /** Cheating: take the player's mark away. */
+  | { type: "strip"; playerId: string };
+
+export type PossessionSlot = { id: string; name: string; marked: boolean; banned: boolean };
 
 export type PossessionPublic = {
   status: GameStatus;
   round: number;
   scores: [number, number];
   /** The players per team, in lineup order, with their marks. */
-  lineup: [{ id: string; name: string; marked: boolean }[], { id: string; name: string; marked: boolean }[]];
+  lineup: [PossessionSlot[], PossessionSlot[]];
   stage: PossessionStage;
   phase: PossessionPhase;
   stealTeam: TeamIndex | null;

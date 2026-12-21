@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, X, Zap } from "lucide-react";
+import { Ban, Pause, X, Zap } from "lucide-react";
 import type { PossessionPublic } from "../../features/possession/types";
 import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
@@ -93,8 +93,13 @@ function Side({ view, s, team, claim, miss }: { view: PublicView; s: PossessionP
 function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string; turn: boolean; raised: number | null; fell: number | null; miss: boolean }) {
   return (
     <div className="relative flex flex-col items-center" style={{ "--c": color } as React.CSSProperties}>
+      {p.banned && (
+        <div className="tv-pop absolute top-[14vh] z-10 flex size-[9vh] items-center justify-center rounded-full border-[0.4vh] border-rose-400 bg-[#120509]" style={{ boxShadow: "0 0 4vh #fb7185" }}>
+          <Ban className="size-[6vh] text-rose-400" strokeWidth={2.6} />
+        </div>
+      )}
       {raised && <div key={raised} className="ps-beam pointer-events-none absolute bottom-[6vh] left-1/2 h-[46vh] w-[7vh] -translate-x-1/2 origin-bottom rounded-full bg-gradient-to-t from-green-400/70 to-transparent blur-[1vh]" aria-hidden />}
-      <svg viewBox="0 0 120 260" className={`h-[40vh] w-auto ${turn ? "ps-turn" : ""}`} style={turn ? undefined : { filter: `drop-shadow(0 0 1.6vh ${p.marked ? GREEN + "99" : color + "55"})` }}>
+      <svg viewBox="0 0 120 260" className={`h-[40vh] w-auto transition-opacity duration-500 ${turn ? "ps-turn" : ""} ${p.banned ? "opacity-35" : ""}`} style={turn ? undefined : { filter: `drop-shadow(0 0 1.6vh ${p.marked ? GREEN + "99" : color + "55"})` }}>
         <defs>
           <linearGradient id={`stone-${p.id}`} x1="0" x2="1">
             <stop offset="0" stopColor="#0b1a13" />

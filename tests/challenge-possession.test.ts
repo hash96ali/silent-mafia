@@ -126,7 +126,32 @@ describe("الاستحواذ", () => {
     s = run(s, { type: "buzz", playerId: "a1" }, { type: "judge", correct: true });
     p = possessionPublic(s, players);
     expect(p.answer).toBe("مسقط");
-    expect(p.lineup[0][0]).toEqual({ id: "a1", name: "علي", marked: false });
+    expect(p.lineup[0][0]).toEqual({ id: "a1", name: "علي", marked: false, banned: false });
+  });
+
+  it("the host can bar a cheater from answering this question only", () => {
+    let s = run(open(), { type: "ban", playerId: "a1" });
+    expect(canBuzz(s, "a1")).toBe(false);
+    expect(err(s, { type: "buzz", playerId: "a1" })).toBeTruthy();
+    expect(possessionPublic(s, players).lineup[0][0].banned).toBe(true);
+    s = run(s, { type: "cancel-question" }, { type: "next-question" });
+    expect(canBuzz(open(s), "a1")).toBe(true);
+  });
+
+  it("a ban given between questions covers the next one", () => {
+    let s = run(open(), { type: "cancel-question" }, { type: "ban", playerId: "b1" });
+    s = open(run(s, { type: "next-question" }));
+    expect(canBuzz(s, "b1")).toBe(false);
+    s = run(s, { type: "unban", playerId: "b1" });
+    expect(canBuzz(s, "b1")).toBe(true);
+  });
+
+  it("the host can take a cheater's mark away", () => {
+    let s = markSelf(started(), "a1");
+    s = run(s, { type: "strip", playerId: "a1" });
+    expect(s.marks).toEqual([]);
+    expect(s.scores).toEqual([0, 0]);
+    expect(err(s, { type: "strip", playerId: "a1" })).toBeTruthy();
   });
 
   it("reset keeps the lineup and clears the marks", () => {

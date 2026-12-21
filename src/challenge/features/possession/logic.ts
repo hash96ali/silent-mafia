@@ -25,6 +25,7 @@ export function initPossession(): PossessionState {
     lastClaim: null,
     winner: null,
     usedQuestionIds: [],
+    bans: [],
   };
 }
 
@@ -48,10 +49,16 @@ export function possessionTeamOf(s: PossessionState, playerId: string): TeamInde
   return null;
 }
 
+/** The question a ban given now applies to: the open one, or the next when this one is over. */
+const banRound = (s: PossessionState) => (s.stage === "done" ? s.round + 1 : s.round);
+
+/** True when the player is barred from answering the current question. */
+export const isBanned = (s: PossessionState, playerId: string) => (s.bans ?? []).some((b) => b.playerId === playerId && b.round === banRound(s));
+
 /** Whether this player may buzz right now. */
 export function canBuzz(s: PossessionState, playerId: string): boolean {
   const team = possessionTeamOf(s, playerId);
-  if (team === null || s.stage !== "buzzing" || s.marks.includes(playerId)) return false;
+  if (team === null || s.stage !== "buzzing" || s.marks.includes(playerId) || isBanned(s, playerId)) return false;
   return s.phase !== "steal" || team === s.stealTeam;
 }
 
@@ -142,6 +149,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       const team = possessionTeamOf(s, a.playerId);
       if (team === null) return fail("أنت لست في هذه اللعبة.");
       if (s.marks.includes(a.playerId)) return fail("عندك علامة خضراء.");
+      if (isBanned(s, a.playerId)) return fail("أنت ممنوع من هذا السؤال.");
       if (s.phase === "steal" && team !== s.stealTeam) return fail("السؤال عند الفريق الثاني.");
       return answerBy(a.playerId, team, `ضغط أولًا: ${name(a.playerId)}`);
     }
@@ -149,7 +157,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       if (s.stage !== "buzzing") return fail("الأزرار ليست مفتوحة.");
       const team = possessionTeamOf(s, a.playerId);
       if (team === null) return fail("اللاعب ليس في هذه اللعبة.");
-      if (!canBuzz(s, a.playerId)) return fail(s.marks.includes(a.playerId) ? "هذا اللاعب عنده علامة خضراء." : "السؤال عند الفريق الثاني.");
+      if (!canBuzz(s, a.playerId)) return fail(s.marks.includes(a.playerId) ? "هذا اللاعب عنده علامة خضراء." : isBanned(s, a.playerId) ? "هذا اللاعب ممنوع من هذا السؤال." : "السؤال عند الفريق الثاني.");
       return answerBy(a.playerId, team, `ضغط أولًا: ${name(a.playerId)}`);
     }
     case "judge": {
@@ -216,9 +224,25 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
           lastClaim: null,
           timer: makeTimer(s.answerSec),
           usedQuestionIds: used,
+          bans: (s.bans ?? []).filter((b) => b.round >= round),
           history: log(`السؤال ${round}`),
         },
       };
+    }
+    case "ban": {
+      if (possessionTeamOf(s, a.playerId) === null) return fail("اللاعب ليس في هذه اللعبة.");
+      if (isBanned(s, a.playerId)) return fail("اللاعب ممنوع أصلًا.");
+      const round = banRound(s);
+      return { ok: true, state: { ...s, bans: [...(s.bans ?? []), { playerId: a.playerId, round }], history: log(`منع ${name(a.playerId)} من ${round === s.round ? "هذا السؤال" : "السؤال الجاي"}`) } };
+    }
+    case "unban":
+      if (!isBanned(s, a.playerId)) return fail("اللاعب غير ممنوع.");
+      return { ok: true, state: { ...s, bans: (s.bans ?? []).filter((b) => b.playerId !== a.playerId), history: log(`رجع ${name(a.playerId)} يجاوب`) } };
+    case "strip": {
+      if (possessionTeamOf(s, a.playerId) === null) return fail("اللاعب ليس في هذه اللعبة.");
+      if (!s.marks.includes(a.playerId)) return fail("هذا اللاعب ما عنده علامة.");
+      const marks = s.marks.filter((id) => id !== a.playerId);
+      return { ok: true, state: { ...s, marks, scores: scoresOf(s.lineup, marks), history: log(`شال المقدّم علامة ${name(a.playerId)}`) } };
     }
     case "timer":
       if (a.op === "start") return { ok: true, state: { ...s, timer: startTimer(s.timer, now) } };
@@ -231,7 +255,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
 /** What the TV may see: no question before it is shown, no answer before it is revealed, no notes. */
 export function possessionPublic(s: PossessionState, players: Player[]): PossessionPublic {
   const name = (id: string) => players.find((p) => p.id === id)?.name ?? "لاعب";
-  const row = (t: TeamIndex) => s.lineup[t].map((id) => ({ id, name: name(id), marked: s.marks.includes(id) }));
+  const row = (t: TeamIndex) => s.lineup[t].map((id) => ({ id, name: name(id), marked: s.marks.includes(id), banned: s.status === "playing" && isBanned(s, id) }));
   return {
     status: s.status,
     round: s.round,
