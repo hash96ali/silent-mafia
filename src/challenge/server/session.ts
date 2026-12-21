@@ -6,7 +6,7 @@ import { initLetters, lettersPublic, lettersTeamOf, reduceLetters, resetLetters 
 import type { LettersAction } from "../features/letters/types";
 import { initSinJeem, reduceSinJeem, resetSinJeem, sinJeemPublic, teamOf } from "../features/sin-jeem/logic";
 import type { SinJeemAction } from "../features/sin-jeem/types";
-import { initPossession, possessionPublic, possessionTeamOf, possessionUndoable, reducePossession, resetPossession, canBuzz as possessionCanBuzz, scoresOf } from "../features/possession/logic";
+import { initPossession, possessionPublic, possessionTeamOf, possessionUndoable, reducePossession, resetPossession, canBuzz as possessionCanBuzz, isBanned as isPossessionBanned, scoresOf } from "../features/possession/logic";
 import type { PossessionAction } from "../features/possession/types";
 import { initTop10, reduceTop10, resetTop10, top10Deadline, top10Public, top10Restored, top10Undoable } from "../features/top10/logic";
 import type { Top10Action } from "../features/top10/types";
@@ -240,6 +240,8 @@ export function publicView(s: ChallengeSession, now: number): PublicView {
 export function buzzView(s: ChallengeSession, player: Player, now: number): BuzzView {
   let state: BuzzView["state"] = "idle";
   let responder: string | null = null;
+  let note: string | null = null;
+  let timer: BuzzView["timer"] = null;
   if (s.activeGame === "sinJeem") {
     const sj = s.games.sinJeem;
     const myTeam = teamOf(sj, player.id);
@@ -263,9 +265,14 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
   } else if (s.activeGame === "possession") {
     const ps = s.games.possession;
     if (ps.status === "playing" && possessionTeamOf(ps, player.id) !== null) {
-      if (ps.stage === "buzzing") state = possessionCanBuzz(ps, player.id) ? "open" : "locked";
-      else if (ps.stage === "answering" && ps.responder) {
+      if (ps.marks.includes(player.id)) note = "عندك علم";
+      else if (isPossessionBanned(ps, player.id)) note = "ممنوع هالجولة";
+      if (ps.stage === "buzzing") {
+        state = possessionCanBuzz(ps, player.id) ? "open" : "locked";
+        if (state === "locked" && !note) note = "دور الفريق الثاني";
+      } else if (ps.stage === "answering" && ps.responder) {
         state = ps.responder.playerId === player.id ? "mine" : "other";
+        if (state === "mine") timer = ps.timer;
         responder = s.players.find((p) => p.id === ps.responder!.playerId)?.name ?? s.teams[ps.responder.team].name;
       }
     }
@@ -276,6 +283,8 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
     team: s.teams[player.team],
     state,
     responder,
+    note,
+    timer,
     gameName: s.activeGame ? GAME_NAMES[s.activeGame] : null,
     serverNow: now,
   };

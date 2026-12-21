@@ -106,6 +106,10 @@ export type BuzzView = {
   state: "idle" | "open" | "mine" | "other" | "locked";
   /** Who got the turn, when someone did. */
   responder: string | null;
+  /** Why the button is locked, when the game says (e.g. "عندك علم"). */
+  note?: string | null;
+  /** The answer countdown, while it is this player's turn and the game times answers. */
+  timer?: Timer | null;
   gameName: string | null;
   serverNow: number;
 };
