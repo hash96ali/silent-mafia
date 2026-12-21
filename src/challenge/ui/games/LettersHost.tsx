@@ -7,6 +7,7 @@ import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { Btn, Card, ConfirmBtn, TeamDot, field, fmtTime, secondsLeft } from "../kit";
+import { lettersRules } from "../../features/letters/logic";
 import { HexBoard } from "./lettersBoard";
 
 type Run = (a: SessionAction) => Promise<void>;
@@ -183,9 +184,33 @@ function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
   const letter = s.cell !== null ? s.cells[s.cell]?.letter : null;
   const pickerName = s.picker === null ? "المقدّم" : view.teams[s.picker].name;
   const name = (id: string | null) => view.players.find((p) => p.id === id)?.name;
+  const other: TeamIndex = s.vertical === 0 ? 1 : 0;
+
+  if (s.briefing)
+    return (
+      <Card title="القوانين على الشاشة">
+        <ol className="flex flex-col gap-2">
+          {lettersRules(view.teams[s.vertical].name, view.teams[other].name, s.totalBoards).map((r, i) => (
+            <li key={i} className="flex gap-2 text-white">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-fuchsia-400/80 text-sm font-black text-black">{i + 1}</span>
+              {r}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-sm text-neutral-400">رمز الأزرار ظاهر على الشاشة جنب القوانين. خل اللاعبين يمسحونه ويختارون أساميهم، واقرأ القوانين بصوت عالي.</p>
+        <Btn tone="primary" className="mt-4 w-full py-4 text-lg" disabled={paused} onClick={() => go({ type: "rules", show: false })}>
+          <Play className="size-5" /> الكل فاهم، ابدأ اللعب
+        </Btn>
+      </Card>
+    );
 
   return (
     <>
+      {(s.stage === "pick" || s.stage === "board-done") && (
+        <Btn className="self-start" disabled={paused} onClick={() => go({ type: "rules", show: true })}>
+          <Eye className="size-4" /> اعرض القوانين على الشاشة
+        </Btn>
+      )}
       <Card
         title={`اللوحة ${s.board}`}
         aside={

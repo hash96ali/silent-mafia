@@ -6,6 +6,18 @@ export const SIZE = 5;
 export const ARABIC_LETTERS = ["ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي"];
 export const LETTERS_DEFAULTS = { totalBoards: 3, timerSec: 30 };
 
+/** The rules as read out before play (TV and host panel). `vertical` names the team linking top to bottom. */
+export function lettersRules(vertical: string, horizontal: string, totalBoards: number): string[] {
+  return [
+    `${vertical} يوصّل من فوق لتحت، و${horizontal} يوصّل من اليمين لليسار.`,
+    "كل سؤال جوابه يبدأ بالحرف المختار.",
+    "أسرع فريق يضغط الزر يجاوب، والجواب الغلط ينقل الفرصة للفريق الثاني.",
+    "إذا غلط الفريقين، الحرف يستمر بسؤال ثاني.",
+    "الجواب الصح ياخذ الحرف بلون فريقك، وفريقك يختار الحرف اللي بعده.",
+    `أول فريق يوصّل طرفيه يفوز باللوحة. اللوحات \u2066${totalBoards}\u2069، واللي يفوز بأكثر لوحات يفوز.`,
+  ];
+}
+
 /** 25 different letters in a random order. */
 export function dealLetters(rng: () => number): LetterCell[] {
   const pool = [...ARABIC_LETTERS];
@@ -143,7 +155,7 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
     case "start":
       if (s.status !== "setup") return fail("اللعبة بدأت بالفعل.");
       if (s.lineup[0].length === 0 || s.lineup[1].length === 0) return fail("كل فريق يحتاج لاعبًا واحدًا على الأقل.");
-      return { ok: true, state: { ...s, status: "playing", board: 1, stage: "pick", picker: null, cells: dealLetters(rng), history: [{ at: now, round: 1, text: "بدأت حروف: اللوحة 1" }] } };
+      return { ok: true, state: { ...s, status: "playing", board: 1, stage: "pick", picker: null, cells: dealLetters(rng), briefing: true, history: [{ at: now, round: 1, text: "بدأت حروف: اللوحة 1" }] } };
     case "pause":
       if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
       return { ok: true, state: { ...s, status: "paused", timer: pauseTimer(s.timer, now) } };
@@ -157,6 +169,13 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
 
   if (s.status === "paused") return fail("اللعبة متوقفة مؤقتًا.");
   if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
+
+  if (a.type === "rules") {
+    if (a.show && s.stage !== "pick" && s.stage !== "board-done") return fail("اعرض القوانين بين الأسئلة.");
+    return { ok: true, state: { ...s, briefing: !!a.show } };
+  }
+  // Shuffling the board and the timer are fine while the rules are up; play waits.
+  if (s.briefing && a.type !== "shuffle" && a.type !== "timer") return fail("القوانين على الشاشة. ابدأ اللعب أولًا.");
 
   switch (a.type) {
     case "shuffle":
@@ -265,6 +284,7 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
 export function lettersPublic(s: LettersState, players: Player[]): LettersPublic {
   return {
     status: s.status,
+    briefing: s.status === "playing" && !!s.briefing,
     totalBoards: s.totalBoards,
     board: s.board,
     scores: s.scores,

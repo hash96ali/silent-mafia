@@ -1,6 +1,9 @@
 "use client";
 
 import { Check, Pause, Trophy, X } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState } from "react";
+import { lettersRules } from "../../features/letters/logic";
 import type { LettersPublic } from "../../features/letters/types";
 import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
@@ -24,6 +27,8 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
     <div className="lt-bg absolute inset-0 overflow-hidden">
       {s.status === "finished" ? (
         <Final view={view} s={s} />
+      ) : s.briefing ? (
+        <Rules view={view} s={s} />
       ) : (
         <div className="relative flex h-full flex-col">
           <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-[2vw] px-[3vw] pt-[2.6vh]">
@@ -77,6 +82,46 @@ export function LettersDisplay({ view, state: s, offset }: { view: PublicView; s
           <p className="text-[4vw] font-black">متوقفة مؤقتًا</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The rules before play, with the code players scan for their buzzers. */
+function Rules({ view, s }: { view: PublicView; s: LettersPublic }) {
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const other: TeamIndex = s.vertical === 0 ? 1 : 0;
+  return (
+    <div className="relative flex h-full flex-col items-center justify-center gap-[4vh] px-[5vw]">
+      <p className="lt-shimmer bg-clip-text text-[4.4vw] leading-none font-black text-transparent" style={NEON_TEXT}>
+        قوانين حروف
+      </p>
+      <div className="flex w-full items-center gap-[3vw]">
+        <ol className="flex flex-1 flex-col gap-[1.5vh]">
+          {lettersRules(view.teams[s.vertical].name, view.teams[other].name, s.totalBoards).map((r, i) => (
+            <li key={i} className="tv-rise flex items-center gap-[1.4vw] rounded-[1vw] px-[1.8vw] py-[1.6vh]" style={{ animationDelay: `${0.1 + i * 0.1}s`, ...glass("#a855f788") }}>
+              <span
+                className="flex size-[3vw] shrink-0 items-center justify-center rounded-[0.6vw] text-[1.7vw] font-black text-[#07040f]"
+                style={{ background: NEON.pick[0], boxShadow: `0 0 2vh ${NEON.glow}` }}
+              >
+                {i + 1}
+              </span>
+              <span className="text-[1.9vw] leading-snug font-bold">{r}</span>
+            </li>
+          ))}
+        </ol>
+        {origin && (
+          <div className="tv-rise flex w-[22vw] shrink-0 flex-col items-center gap-[2vh] rounded-[1.4vw] px-[1.6vw] py-[3vh] text-center" style={{ animationDelay: "0.4s", ...glass(NEON.glow) }}>
+            <p className="text-[2.2vw] leading-tight font-black" style={{ color: NEON.pick[0], textShadow: `0 0 2vh ${NEON.glow}` }}>
+              زرّك على جوالك
+            </p>
+            <div className="rounded-[1vw] bg-white p-[1vw]" style={{ boxShadow: `0 0 4vh ${NEON.glow}` }}>
+              <QRCodeSVG value={`${origin}/buzz/${view.code}`} bgColor="#ffffff" fgColor="#07040f" className="size-[15vw]" />
+            </div>
+            <p className="text-[1.6vw] leading-snug font-bold text-white/80">امسح الرمز واختر اسمك</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

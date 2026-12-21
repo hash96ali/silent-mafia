@@ -70,6 +70,7 @@ describe("challenge session", () => {
       s,
       { type: "game", game: "letters", action: { type: "configure", lineup: [[a.id], [b.id]], vertical: 1, totalBoards: 2 } },
       { type: "game", game: "letters", action: { type: "start" } },
+      { type: "game", game: "letters", action: { type: "rules", show: false } },
       { type: "display:show", game: "letters" },
     );
     expect(s.games.letters.cells).toHaveLength(25);
@@ -126,6 +127,7 @@ describe("challenge session", () => {
       s,
       { type: "game", game: "letters", action: { type: "configure", lineup: [[a.id], [b.id]] } },
       { type: "game", game: "letters", action: { type: "start" } },
+      { type: "game", game: "letters", action: { type: "rules", show: false } },
       { type: "game", game: "letters", action: { type: "pick", cell: 0 } },
       { type: "game", game: "letters", action: { type: "load", question: { id: null, text: "س", answer: "ج", notes: "" } } },
       { type: "game", game: "letters", action: { type: "open-buzzers" } },

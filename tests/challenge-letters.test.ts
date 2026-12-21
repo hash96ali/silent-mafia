@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dealLetters, initLetters, lettersPublic, neighbours, reduceLetters, SIZE, winningPath } from "@/challenge/features/letters/logic";
+import { dealLetters, initLetters, lettersPublic, lettersRules, neighbours, reduceLetters, SIZE, winningPath } from "@/challenge/features/letters/logic";
 import type { LetterCell, LettersAction, LettersState } from "@/challenge/features/letters/types";
 import type { Player } from "@/challenge/shared/types";
 
@@ -18,7 +18,7 @@ function run(s: LettersState, ...actions: LettersAction[]): LettersState {
   return s;
 }
 const q = { id: null, text: "عاصمة بلجيكا؟", answer: "بروكسل", notes: "سري" };
-const started = (boards = 2) => run(initLetters(), { type: "configure", lineup: [["a1"], ["b1"]], totalBoards: boards, vertical: 0 }, { type: "start" });
+const started = (boards = 2) => run(initLetters(), { type: "configure", lineup: [["a1"], ["b1"]], totalBoards: boards, vertical: 0 }, { type: "start" }, { type: "rules", show: false });
 /** Plays one cell: pick, load, buzz by `team`, judge. */
 const win = (s: LettersState, cell: number, team: 0 | 1) =>
   run(s, { type: "pick", cell }, { type: "load", question: q }, { type: "open-buzzers" }, { type: "buzz", playerId: team === 0 ? "a1" : "b1" }, { type: "judge", correct: true });
@@ -47,6 +47,19 @@ describe("حروف board", () => {
 });
 
 describe("حروف play", () => {
+  it("starts on the rules screen; play waits until the host begins", () => {
+    let s = run(initLetters(), { type: "configure", lineup: [["a1"], ["b1"]] }, { type: "start" });
+    expect(s.briefing).toBe(true);
+    expect(lettersPublic(s, players).briefing).toBe(true);
+    expect(reduceLetters(s, { type: "pick", cell: 0 }, ctx).ok).toBe(false);
+    s = run(s, { type: "shuffle" }, { type: "rules", show: false }, { type: "pick", cell: 0 });
+    expect(s.stage).toBe("ready");
+    // Not in the middle of a question.
+    expect(reduceLetters(s, { type: "rules", show: true }, ctx).ok).toBe(false);
+    expect(lettersRules("الهلال", "النصر", 3)[0]).toContain("الهلال يوصّل من فوق لتحت");
+  });
+
+
   it("host picks first, then the team that answers right picks", () => {
     let s = started();
     expect(s.picker).toBeNull();

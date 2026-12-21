@@ -53,6 +53,8 @@ export type LettersState = {
   boardWinner: TeamIndex | null;
   path: number[];
   usedQuestionIds: string[];
+  /** The rules are on the TV; play waits until the host begins. */
+  briefing?: boolean;
 };
 
 export type LettersAction =
@@ -73,10 +75,13 @@ export type LettersAction =
   | { type: "close-cell" }
   | { type: "next-cell" }
   | { type: "next-board" }
-  | { type: "timer"; op: "start" | "pause" | "reset"; sec?: number };
+  | { type: "timer"; op: "start" | "pause" | "reset"; sec?: number }
+  /** Show or hide the rules on the TV. */
+  | { type: "rules"; show: boolean };
 
 export type LettersPublic = {
   status: GameStatus;
+  briefing: boolean;
   totalBoards: number;
   board: number;
   scores: [number, number];
