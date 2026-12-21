@@ -106,7 +106,6 @@ describe("توب 10 rules", () => {
   it("the rules show on the TV at the start and hold play until the host begins", () => {
     let s = run(initTop10(), { type: "configure", totalQuestions: 3, turnSec: 25 }, { type: "start" });
     expect(top10Public(s).briefing).toBe(true);
-    expect(top10Public(s).turnSec).toBe(25);
     expect(reduceTop10(s, { type: "load", question: q }, { now }).ok).toBe(false);
     s = run(s, { type: "rules", show: false }, { type: "load", question: q });
     expect(top10Public(s).briefing).toBe(false);
@@ -116,10 +115,8 @@ describe("توب 10 rules", () => {
     expect(reduceTop10(s, { type: "rules", show: true }, { now }).ok).toBe(false);
   });
 
-  it("the rules list the host's numbers", () => {
-    const r = top10Rules(4, 45).join(" ");
-    expect(r).toContain("45");
-    expect(r).toContain("4");
+  it("the rules are the host's own four", () => {
+    expect(top10Rules()).toHaveLength(4);
   });
 });
 

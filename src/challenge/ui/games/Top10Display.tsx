@@ -169,7 +169,7 @@ function Rules({ s }: { s: Top10Public }) {
         قوانين توب 10
       </p>
       <ol className="flex w-full max-w-[76vw] flex-col gap-[1.6vh]">
-        {top10Rules(s.totalQuestions, s.turnSec).map((r, i) => (
+        {top10Rules().map((r, i) => (
           <li key={i} className="tp-bar tv-rise flex items-center gap-[1.4vw] rounded-[1vw] px-[1.4vw] py-[1.6vh]" style={{ animationDelay: `${0.1 + i * 0.1}s` }}>
             <span className="tp-orb flex size-[3.4vw] shrink-0 items-center justify-center rounded-full text-[1.9vw] font-black text-[#03140c]">{i + 1}</span>
             <span className="text-[2.1vw] leading-snug font-bold">{r}</span>

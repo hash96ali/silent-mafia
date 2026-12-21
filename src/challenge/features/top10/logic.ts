@@ -5,14 +5,12 @@ import { TOP10_SIZE, type Top10Action, type Top10Public, type Top10State } from 
 export const TOP10_DEFAULTS = { totalQuestions: 5, turnSec: 30 };
 
 /** The rules as read out before play (TV and host panel). */
-export function top10Rules(totalQuestions: number, turnSec: number): string[] {
+export function top10Rules(): string[] {
   return [
     "كل سؤال له عشر إجابات مرتبة.",
     "نقاط الإجابة رقم ترتيبها: رقم \u20661\u2069 بنقطة، ورقم \u206610\u2069 بعشر نقاط.",
-    "الفريقين بالدور، إجابة وحدة لكل دور.",
-    `الجواب الغلط أو خلص الوقت (\u2066${turnSec}\u2069 ثانية): بدون نقاط والدور ينتقل.`,
-    "السؤال الأول يبدأه الفريق الأول، والثاني يبدأه الفريق الثاني، وهكذا.",
-    `بعد ${totalQuestions === 1 ? "سؤال واحد" : totalQuestions === 2 ? "سؤالين" : `\u2066${totalQuestions}\u2069 ${totalQuestions <= 10 ? "أسئلة" : "سؤال"}`}، الأكثر نقاط يفوز.`,
+    "اجابة واحدة لكل دور.",
+    "اللي يجمع اكبر عدد نقاط يفوز.",
   ];
 }
 

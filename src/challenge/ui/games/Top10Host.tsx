@@ -148,7 +148,7 @@ function Play_({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
     return (
       <Card title="القوانين على الشاشة">
         <ol className="flex flex-col gap-2">
-          {top10Rules(s.totalQuestions, s.turnSec).map((r, i) => (
+          {top10Rules().map((r, i) => (
             <li key={i} className="flex gap-2 text-white">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-300/80 text-sm font-black text-black">{i + 1}</span>
               {r}
