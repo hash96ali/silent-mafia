@@ -30,6 +30,13 @@ export const NEON = {
   glow: "#d946ef",
 } as const;
 
+/** The tiles: chunky bevelled hexes; free ones gold with deep blue letters, the picked one pale lavender. */
+export const TILE = {
+  free: { face: ["#fff6c8", "#f7d64a", "#e0b324"], edge: ["#fbe58a", "#a87b10"] },
+  pick: { face: ["#eef0ff", "#b9c0fb", "#98a0f2"], edge: ["#dfe3ff", "#5d64c9"] },
+  ink: "#23208f",
+} as const;
+
 export function centre(i: number) {
   const r = Math.floor(i / SIZE);
   const c = i % SIZE;
@@ -113,20 +120,32 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
   return (
     <svg viewBox={`0 0 ${BOARD_W.toFixed(0)} ${BOARD_H.toFixed(0)}`} className={className} style={style} direction="ltr" role="img" aria-label="لوحة الحروف">
       <defs>
-        <linearGradient id={`${uid}-free`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={NEON.free[0]} />
-          <stop offset="1" stopColor={NEON.free[1]} />
-        </linearGradient>
-        <linearGradient id={`${uid}-pick`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={NEON.pick[0]} />
-          <stop offset="1" stopColor={NEON.pick[1]} />
-        </linearGradient>
+        {(["free", "pick"] as const).map((k) => (
+          <g key={k}>
+            <linearGradient id={`${uid}-${k}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={TILE[k].face[0]} />
+              <stop offset="0.45" stopColor={TILE[k].face[1]} />
+              <stop offset="1" stopColor={TILE[k].face[2]} />
+            </linearGradient>
+            <linearGradient id={`${uid}-${k}-edge`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={TILE[k].edge[0]} />
+              <stop offset="1" stopColor={TILE[k].edge[1]} />
+            </linearGradient>
+          </g>
+        ))}
         {([0, 1] as TeamIndex[]).map((t) => (
           <linearGradient key={t} id={`${uid}-team${t}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={teams[t].color} />
             <stop offset="1" stopColor={teams[t].color} />
           </linearGradient>
         ))}
+        {/* The bevel's ring: lit along the top, in shadow along the bottom. */}
+        <linearGradient id={`${uid}-ring`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.45" />
+          <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="0.55" stopColor="#000000" stopOpacity="0.1" />
+          <stop offset="1" stopColor="#000000" stopOpacity="0.45" />
+        </linearGradient>
         <linearGradient id={`${uid}-shade`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#ffffff" stopOpacity="0.28" />
           <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
@@ -191,7 +210,7 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
         const free = c.owner === null;
         const clickable = !!onPick && free;
         const fill = isSel ? `url(#${uid}-pick)` : free ? `url(#${uid}-free)` : `url(#${uid}-team${c.owner})`;
-        const ink = free ? NEON.ink : "#ffffff";
+        const ink = free ? TILE.ink : "#ffffff";
         const dim = won && !lit;
         const order = lit ? path.indexOf(i) : 0;
         return (
@@ -204,23 +223,25 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
             data-letter={c.letter}
             data-owner={c.owner ?? ""}
           >
-            <g filter={!free || isSel || lit ? `url(#${uid}-glow)` : undefined}>
-              {/* The tile's side wall, a darker copy just below the face. */}
-              <polygon points={hexPoints(x, y + DEPTH, R - 3)} fill={isSel ? NEON.pick[1] : free ? "#05020b" : teams[c.owner!].color} />
-              <polygon points={hexPoints(x, y + DEPTH, R - 3)} fill="#000000" opacity={free ? 0.6 : 0.5} />
-              {/* The face, lit from above. */}
+            <g filter={lit ? `url(#${uid}-glow)` : undefined}>
+              {/* The tile's side wall, a darker copy just below. */}
+              <polygon points={hexPoints(x, y + DEPTH, R - 2)} fill={free ? (isSel ? TILE.pick.edge[1] : TILE.free.edge[1]) : teams[c.owner!].color} />
+              <polygon points={hexPoints(x, y + DEPTH, R - 2)} fill="#000000" opacity={free ? 0.35 : 0.5} />
+              {/* The bevel: the outer ring, lit on top and shaded below. */}
               <polygon
-                points={hexPoints(x, y, R - 3)}
-                fill={fill}
-                stroke={isSel ? NEON.pickRim : lit ? "#ffffff" : free ? NEON.rim : teams[c.owner!].color}
-                strokeWidth={isSel || lit ? 5 : 2.5}
-                filter={`url(#${uid}-bevel)`}
+                points={hexPoints(x, y, R - 2)}
+                fill={free ? `url(#${uid}-${isSel ? "pick" : "free"}-edge)` : teams[c.owner!].color}
+                stroke={lit ? "#ffffff" : "#1b1530"}
+                strokeWidth={lit ? 5 : 2.5}
               />
+              <polygon points={hexPoints(x, y, R - 2)} fill={`url(#${uid}-ring)`} pointerEvents="none" />
+              {/* The raised face in the middle. */}
+              <polygon points={hexPoints(x, y - 1, R - 11)} fill={fill} />
+              <polygon points={hexPoints(x, y - 1, R - 11)} fill={`url(#${uid}-shade)`} opacity={free ? 0.6 : 1} pointerEvents="none" />
+              <polygon points={hexPoints(x, y - 1, R - 11)} fill="none" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="1.5" pointerEvents="none" />
             </g>
-            <polygon points={hexPoints(x, y, R - 3)} fill={`url(#${uid}-spot)`} opacity={free && !isSel ? 0.55 : 1} pointerEvents="none" />
-            {(!free || isSel) && <polygon points={hexPoints(x, y, R - 3)} fill={`url(#${uid}-shade)`} pointerEvents="none" />}
             <text
-              filter={`url(#${uid}-emboss)`}
+              filter={free ? undefined : `url(#${uid}-emboss)`}
               pointerEvents="none"
               x={x}
               y={y + 2}
@@ -229,8 +250,8 @@ export function HexBoard({ cells, teams, vertical, selected = null, path = [], o
               fontSize="44"
               fontWeight="900"
               fill={ink}
-              stroke={free ? "none" : "rgb(0 0 0 / 0.35)"}
-              strokeWidth={free ? 0 : 5}
+              stroke={free ? "rgb(255 255 255 / 0.55)" : "rgb(0 0 0 / 0.35)"}
+              strokeWidth={free ? 3 : 5}
               paintOrder="stroke"
               style={{ fontFamily: "inherit" }}
             >
