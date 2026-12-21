@@ -9,8 +9,8 @@ import { fmtTime, secondsLeft } from "../kit";
 const GREEN = "#4ade80";
 /** The game's own colour: pale sandstorm. Green stays for the flags (the marks). */
 const SAND = "#e6cf9f";
-const NEON_TEXT = { backgroundImage: "linear-gradient(90deg, #f3e4c2, #c9a66b, #fbf3df, #c9a66b, #f3e4c2)", filter: "drop-shadow(0 0.4vh 0.6vh rgb(30 20 8 / 0.85)) drop-shadow(0 0 1.6vh rgb(214 184 128 / 0.5))" };
-const glass = (rim: string) => ({ background: "rgb(40 31 19 / 0.82)", border: `0.2vw solid ${rim}`, boxShadow: `0 0 4vh ${rim}77, inset 0 0 3vh ${rim}22` });
+const NEON_TEXT = { backgroundImage: "linear-gradient(90deg, #f3e4c2, #c9a66b, #fbf3df, #c9a66b, #f3e4c2)", filter: "drop-shadow(0 0 1.6vh rgb(214 184 128 / 0.55))" };
+const glass = (rim: string) => ({ background: "rgb(16 12 7 / 0.85)", border: `0.2vw solid ${rim}`, boxShadow: `0 0 4vh ${rim}77, inset 0 0 3vh ${rim}22` });
 
 type Slot = PossessionPublic["lineup"][number][number];
 
@@ -47,7 +47,7 @@ export function PossessionDisplay({ view, state: s, offset }: { view: PublicView
 
           <div className="relative flex flex-1 items-end justify-center gap-[3vw] pb-[7vh]">
             {/* Light pooling on the arena floor. */}
-            <div className="pointer-events-none absolute bottom-[3vh] left-1/2 h-[16vh] w-[86vw] -translate-x-1/2 rounded-[50%] bg-amber-200/30 blur-[5vh]" aria-hidden />
+            <div className="pointer-events-none absolute bottom-[3vh] left-1/2 h-[16vh] w-[86vw] -translate-x-1/2 rounded-[50%] bg-amber-200/15 blur-[5vh]" aria-hidden />
             <Side view={view} s={s} team={0} claim={claim} miss={miss?.playerId ?? null} />
             <Core view={view} s={s} now={now} />
             <Side view={view} s={s} team={1} claim={claim} miss={miss?.playerId ?? null} />
@@ -104,9 +104,9 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
       <svg viewBox="0 0 120 260" className={`h-[40vh] w-auto transition-opacity duration-500 ${turn ? "ps-turn" : ""} ${p.banned ? "opacity-35" : ""}`} style={turn ? undefined : { filter: `drop-shadow(0 0 1.6vh ${p.marked ? GREEN + "99" : color + "55"})` }}>
         <defs>
           <linearGradient id={`stone-${p.id}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#2a2115" />
-            <stop offset="0.45" stopColor="#4a3c27" />
-            <stop offset="1" stopColor="#1f180e" />
+            <stop offset="0" stopColor="#17120b" />
+            <stop offset="0.45" stopColor="#2e2619" />
+            <stop offset="1" stopColor="#0d0a06" />
           </linearGradient>
           <linearGradient id={`flag-${p.id}`} x1="0" x2="1" y1="0" y2="1">
             <stop offset="0" stopColor="#dcfce7" />
@@ -141,7 +141,7 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
       </svg>
       <span
         className="mt-[1vh] min-w-[10vw] rounded-[0.9vw] px-[1vw] py-[0.6vh] text-center text-[1.9vw] leading-tight font-black transition-colors duration-300"
-        style={turn ? { background: color, color: "#04100a", boxShadow: `0 0 4vh ${color}` } : { background: "rgb(38 29 18 / 0.85)", border: `0.15vw solid ${color}66`, color: p.marked ? "#bbf7d0" : "#fff" }}
+        style={turn ? { background: color, color: "#04100a", boxShadow: `0 0 4vh ${color}` } : { background: "rgb(14 11 6 / 0.85)", border: `0.15vw solid ${color}66`, color: p.marked ? "#bbf7d0" : "#fff" }}
       >
         {p.name}
       </span>
@@ -170,7 +170,7 @@ function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: nu
   return (
     <div className={`relative flex shrink-0 items-center justify-center self-end transition-all duration-500 ${answering ? "mb-[8vh] size-[36vh]" : "mb-[12vh] size-[24vh]"}`}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" style={{ filter: `drop-shadow(0 0 2vh ${tone})` }}>
-        <circle cx="50" cy="50" r={r} fill="#2a2115" stroke={`${tone}44`} strokeWidth={answering ? 8 : 6} />
+        <circle cx="50" cy="50" r={r} fill="#0c0905" stroke={`${tone}44`} strokeWidth={answering ? 8 : 6} />
         {answering && <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />}
       </svg>
       {answering ? (
