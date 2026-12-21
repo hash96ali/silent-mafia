@@ -6,6 +6,8 @@ import { initLetters, lettersPublic, lettersTeamOf, reduceLetters, resetLetters 
 import type { LettersAction } from "../features/letters/types";
 import { initSinJeem, reduceSinJeem, resetSinJeem, sinJeemPublic, teamOf } from "../features/sin-jeem/logic";
 import type { SinJeemAction } from "../features/sin-jeem/types";
+import { initPossession, possessionPublic, possessionTeamOf, possessionUndoable, reducePossession, resetPossession, canBuzz as possessionCanBuzz, scoresOf } from "../features/possession/logic";
+import type { PossessionAction } from "../features/possession/types";
 import { initTop10, reduceTop10, resetTop10, top10Deadline, top10Public, top10Restored, top10Undoable } from "../features/top10/logic";
 import type { Top10Action } from "../features/top10/types";
 import type {
@@ -50,8 +52,8 @@ export function createSession(code: string, now: number): ChallengeSession {
     ],
     players: [],
     activeGame: null,
-    games: { sinJeem: initSinJeem(), football: initFootball(), letters: initLetters(), top10: initTop10() },
-    undo: { sinJeem: [], football: [], letters: [], top10: [] },
+    games: { sinJeem: initSinJeem(), football: initFootball(), letters: initLetters(), top10: initTop10(), possession: initPossession() },
+    undo: { sinJeem: [], football: [], letters: [], top10: [], possession: [] },
   };
 }
 
@@ -74,10 +76,16 @@ function dropFromLineups(s: ChallengeSession, playerId: string): ChallengeSessio
     football: { ...s.games.football, lineup: drop(s.games.football.lineup) },
     letters: { ...s.games.letters, lineup: drop(s.games.letters.lineup) },
     top10: s.games.top10,
+    possession: (() => {
+      const ps = s.games.possession;
+      const lineup = drop(ps.lineup);
+      const marks = ps.marks.filter((id) => id !== playerId);
+      return { ...ps, lineup, marks, scores: scoresOf(lineup, marks) };
+    })(),
   };
 }
 
-const BUILT: BuiltGameId[] = ["sinJeem", "football", "letters", "top10"];
+const BUILT: BuiltGameId[] = ["sinJeem", "football", "letters", "top10", "possession"];
 
 /** Applies one host action. Pure: returns a new session. */
 export function reduceSession(s: ChallengeSession, a: SessionAction, now: number): Result {
@@ -130,6 +138,7 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
       if (a.game === "football") return done({ ...s, games: { ...s.games, football: resetFootball(s.games.football) }, undo: { ...s.undo, football: [] } });
       if (a.game === "letters") return done({ ...s, games: { ...s.games, letters: resetLetters(s.games.letters) }, undo: { ...s.undo, letters: [] } });
       if (a.game === "top10") return done({ ...s, games: { ...s.games, top10: resetTop10(s.games.top10) }, undo: { ...s.undo, top10: [] } });
+      if (a.game === "possession") return done({ ...s, games: { ...s.games, possession: resetPossession(s.games.possession) }, undo: { ...s.undo, possession: [] } });
       return fail("لعبة غير معروفة.");
     }
     case "game": {
@@ -164,6 +173,13 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
         const stack = top10Undoable(a.action as Top10Action) ? [...s.undo.top10, prev].slice(-UNDO_LIMIT) : s.undo.top10;
         return done({ ...s, games: { ...s.games, top10: res.state }, undo: { ...s.undo, top10: stack } });
       }
+      if (a.game === "possession") {
+        const prev = s.games.possession;
+        const res = reducePossession(prev, a.action as PossessionAction, ctx);
+        if (!res.ok) return res;
+        const stack = possessionUndoable(a.action as PossessionAction) ? [...s.undo.possession, prev].slice(-UNDO_LIMIT) : s.undo.possession;
+        return done({ ...s, games: { ...s.games, possession: res.state }, undo: { ...s.undo, possession: stack } });
+      }
       return fail("لعبة غير معروفة.");
     }
   }
@@ -175,7 +191,9 @@ function playingIn(s: ChallengeSession, playerId: string): boolean {
   const sj = s.games.sinJeem;
   const fb = s.games.football;
   const lt = s.games.letters;
+  const ps = s.games.possession;
   return (
+    (live(ps.status) && possessionTeamOf(ps, playerId) !== null) ||
     (live(sj.status) && teamOf(sj, playerId) !== null) ||
     (live(fb.status) && footballTeamOf(fb, playerId) !== null) ||
     (live(lt.status) && lettersTeamOf(lt, playerId) !== null)
@@ -186,6 +204,7 @@ function playingIn(s: ChallengeSession, playerId: string): boolean {
 export function buzz(s: ChallengeSession, playerId: string, now: number): Result {
   if (s.activeGame === "sinJeem") return reduceSession(s, { type: "game", game: "sinJeem", action: { type: "buzz", playerId } }, now);
   if (s.activeGame === "letters") return reduceSession(s, { type: "game", game: "letters", action: { type: "buzz", playerId } }, now);
+  if (s.activeGame === "possession") return reduceSession(s, { type: "game", game: "possession", action: { type: "buzz", playerId } }, now);
   return fail("لا توجد أسئلة مفتوحة الآن.");
 }
 
@@ -196,7 +215,7 @@ export function hostView(s: ChallengeSession, content: Question[], now: number):
     players: s.players,
     activeGame: s.activeGame,
     games: s.games,
-    undoCount: { sinJeem: s.undo.sinJeem.length, football: s.undo.football.length, letters: s.undo.letters.length, top10: s.undo.top10.length },
+    undoCount: { sinJeem: s.undo.sinJeem.length, football: s.undo.football.length, letters: s.undo.letters.length, top10: s.undo.top10.length, possession: s.undo.possession.length },
     content,
     serverNow: now,
   };
@@ -212,7 +231,9 @@ export function publicView(s: ChallengeSession, now: number): PublicView {
           ? { id: "letters", state: lettersPublic(s.games.letters, s.players) }
           : s.activeGame === "top10"
             ? { id: "top10", state: top10Public(s.games.top10) }
-            : null;
+            : s.activeGame === "possession"
+              ? { id: "possession", state: possessionPublic(s.games.possession, s.players) }
+              : null;
   return { code: s.code, teams: s.teams, activeGame: s.activeGame, game, serverNow: now };
 }
 
@@ -237,6 +258,15 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
       else if (lt.stage === "answering" && lt.responder) {
         state = lt.responder.playerId === player.id || (lt.responder.playerId === null && lt.responder.team === myTeam) ? "mine" : "other";
         responder = s.players.find((p) => p.id === lt.responder!.playerId)?.name ?? s.teams[lt.responder.team].name;
+      }
+    }
+  } else if (s.activeGame === "possession") {
+    const ps = s.games.possession;
+    if (ps.status === "playing" && possessionTeamOf(ps, player.id) !== null) {
+      if (ps.stage === "buzzing") state = possessionCanBuzz(ps, player.id) ? "open" : "locked";
+      else if (ps.stage === "answering" && ps.responder) {
+        state = ps.responder.playerId === player.id ? "mine" : "other";
+        responder = s.players.find((p) => p.id === ps.responder!.playerId)?.name ?? s.teams[ps.responder.team].name;
       }
     }
   }

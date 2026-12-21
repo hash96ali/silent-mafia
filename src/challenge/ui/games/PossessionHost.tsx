@@ -1,0 +1,386 @@
+"use client";
+
+import { ArrowRight, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, X, Zap } from "lucide-react";
+import { useState } from "react";
+import { canBuzz } from "../../features/possession/logic";
+import { POSSESSION_TEAM_MAX, type PossessionAction, type PossessionState } from "../../features/possession/types";
+import { isRunning } from "../../shared/timer";
+import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
+import { useNow } from "../client";
+import { Btn, Card, ConfirmBtn, TeamDot, field, fmtTime, secondsLeft } from "../kit";
+
+type Run = (a: SessionAction) => Promise<void>;
+type Go = (a: PossessionAction) => void;
+
+/** الاستحواذ's own colours for the host panel's buttons. */
+export const POSSESSION_VARS = {
+  "--acc-1": "#86efac",
+  "--acc-2": "#16a34a",
+  "--acc-ink": "#ffffff",
+  "--acc-glow": "rgb(34 197 94 / 0.4)",
+} as React.CSSProperties;
+
+const other = (t: TeamIndex): TeamIndex => (t === 0 ? 1 : 0);
+
+export function PossessionHost({ view, run, offset, onBack }: { view: HostView; run: Run; offset: number; onBack: () => void }) {
+  const s = view.games.possession;
+  const go: Go = (action) => run({ type: "game", game: "possession", action });
+  const onScreen = view.activeGame === "possession";
+
+  return (
+    <div className="flex flex-col gap-4" style={POSSESSION_VARS}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn onClick={onBack}>
+          <ArrowRight className="size-4" /> الألعاب
+        </Btn>
+        <h2 className="bg-gradient-to-l from-green-300 via-emerald-200 to-lime-300 bg-clip-text text-2xl font-black text-transparent">الاستحواذ</h2>
+        <StatusPill s={s} />
+        <div className="ms-auto flex flex-wrap gap-2">
+          <Btn tone={onScreen ? "ghost" : "primary"} disabled={onScreen} onClick={() => run({ type: "display:show", game: "possession" })}>
+            <MonitorPlay className="size-4" /> {onScreen ? "معروضة على الشاشة" : "اعرض على الشاشة"}
+          </Btn>
+          <Btn disabled={!view.undoCount.possession} onClick={() => run({ type: "game:undo", game: "possession" })}>
+            <Undo2 className="size-4" /> تراجع
+          </Btn>
+          {s.status === "playing" && (
+            <Btn onClick={() => go({ type: "pause" })}>
+              <Pause className="size-4" /> إيقاف مؤقت
+            </Btn>
+          )}
+          {s.status === "paused" && (
+            <Btn tone="primary" onClick={() => go({ type: "resume" })}>
+              <Play className="size-4" /> استئناف
+            </Btn>
+          )}
+          {(s.status === "playing" || s.status === "paused") && (
+            <ConfirmBtn ask="إنهاء الاستحواذ الآن؟" onConfirm={() => go({ type: "finish" })}>
+              <Flag className="size-4" /> إنهاء اللعبة
+            </ConfirmBtn>
+          )}
+          {s.status !== "setup" && (
+            <ConfirmBtn ask="إعادة ضبط الاستحواذ؟ تُمسح العلامات لهذه اللعبة فقط." onConfirm={() => run({ type: "game:reset", game: "possession" })}>
+              <RotateCcw className="size-4" /> إعادة ضبط
+            </ConfirmBtn>
+          )}
+        </div>
+      </div>
+
+      {s.status === "setup" ? (
+        <Setup view={view} go={go} />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+          <div className="flex flex-col gap-4">
+            <Marks view={view} s={s} />
+            {s.status === "finished" ? <Finished view={view} s={s} /> : <Play_ view={view} s={s} go={go} />}
+          </div>
+          <div className="flex flex-col gap-4">
+            <TimerCard s={s} go={go} offset={offset} />
+            <Card title="السجل">
+              <ol className="flex max-h-80 flex-col-reverse gap-1 overflow-y-auto text-sm">
+                {s.history.map((h, i) => (
+                  <li key={i} className="flex gap-2 text-neutral-300">
+                    <span className="shrink-0 text-neutral-500">س{h.round}</span> {h.text}
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusPill({ s }: { s: PossessionState }) {
+  const label = { setup: "الإعداد", playing: `السؤال ${s.round}`, paused: "متوقفة مؤقتًا", finished: "انتهت" }[s.status];
+  return <span className="rounded-full bg-green-500/15 px-3 py-1 text-sm text-green-100">{label}</span>;
+}
+
+function Setup({ view, go }: { view: HostView; go: Go }) {
+  const s = view.games.possession;
+  const [sec, setSec] = useState(String(s.answerSec));
+  const toggle = (team: TeamIndex, id: string) => {
+    const lineup: [string[], string[]] = [[...s.lineup[0]], [...s.lineup[1]]];
+    lineup[team] = lineup[team].includes(id) ? lineup[team].filter((x) => x !== id) : [...lineup[team], id];
+    go({ type: "configure", lineup });
+  };
+  const ready = s.lineup[0].length > 0 && s.lineup[1].length > 0;
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card title="الإعدادات">
+        <label className="flex flex-col gap-1 text-xs text-neutral-400">
+          وقت الجواب بالثواني (للعرض، المقدّم يحكم)
+          <input className={field} type="number" min={3} max={120} value={sec} onChange={(e) => setSec(e.target.value)} onBlur={() => go({ type: "configure", answerSec: Number(sec) })} />
+        </label>
+        <ul className="mt-4 list-disc space-y-1 ps-5 text-xs text-neutral-400">
+          <li>أسرع زر يجاوب. اللي عنده علامة خضراء زره مقفل.</li>
+          <li>الجواب الصح: علامة له، أو يسحب علامة لاعب من الخصم.</li>
+          <li>الغلط: السؤال للخصم، وإذا غلطوا ينفتح للكل.</li>
+          <li>أول فريق كل لاعبينه خضر يفوز.</li>
+        </ul>
+        <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={!ready} onClick={() => go({ type: "start" })}>
+          <Play className="size-5" /> ابدأ الاستحواذ
+        </Btn>
+        {!ready && <p className="mt-2 text-center text-xs text-neutral-500">اختر لاعبًا واحدًا على الأقل من كل فريق.</p>}
+      </Card>
+      <Card title={`اللاعبون (${POSSESSION_TEAM_MAX} لكل فريق)`}>
+        <div className="grid grid-cols-2 gap-3">
+          {([0, 1] as TeamIndex[]).map((t) => (
+            <div key={t}>
+              <p className="mb-2 flex items-center gap-2 text-sm font-bold">
+                <TeamDot team={view.teams[t]} /> {view.teams[t].name}
+                <span className="text-xs font-normal text-neutral-500">
+                  {s.lineup[t].length}/{POSSESSION_TEAM_MAX}
+                </span>
+              </p>
+              {view.players
+                .filter((p) => p.team === t)
+                .map((p) => {
+                  const on = s.lineup[t].includes(p.id);
+                  return (
+                    <label key={p.id} className={`flex items-center gap-2 py-1 text-sm ${!on && s.lineup[t].length >= POSSESSION_TEAM_MAX ? "opacity-40" : ""}`}>
+                      <input type="checkbox" className="size-4 accent-green-500" checked={on} disabled={!on && s.lineup[t].length >= POSSESSION_TEAM_MAX} onChange={() => toggle(t, p.id)} />
+                      {p.name}
+                    </label>
+                  );
+                })}
+              {!view.players.some((p) => p.team === t) && <p className="text-xs text-neutral-500">أضف لاعبين من تبويب الفرق.</p>}
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/** Both teams' players with their green marks. */
+function Marks({ view, s }: { view: HostView; s: PossessionState }) {
+  const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "لاعب";
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {([0, 1] as TeamIndex[]).map((t) => (
+        <div key={t} className="rounded-2xl border p-3" style={{ borderColor: `${view.teams[t].color}55`, background: `${view.teams[t].color}12` }}>
+          <p className="mb-2 flex items-center justify-between font-bold" style={{ color: view.teams[t].color }}>
+            {view.teams[t].name}
+            <span className="text-sm text-white tabular-nums" dir="ltr">
+              {s.scores[t]}/{s.lineup[t].length}
+            </span>
+          </p>
+          <ul className="flex flex-col gap-1.5">
+            {s.lineup[t].map((id) => {
+              const marked = s.marks.includes(id);
+              const turn = s.responder?.playerId === id;
+              return (
+                <li key={id} className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm ${turn ? "ring-2 ring-white/60" : ""}`} style={{ background: marked ? "rgb(34 197 94 / 0.18)" : "rgb(0 0 0 / 0.2)" }}>
+                  <span className={`inline-block size-4 rounded-full ${marked ? "bg-green-400 shadow-[0_0_10px_#4ade80]" : "border border-white/20"}`} />
+                  <span className={marked ? "font-bold text-green-200" : "text-neutral-200"}>{name(id)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) {
+  const paused = s.status === "paused";
+  const name = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? "لاعب";
+  const open = s.stage === "ready" || s.stage === "buzzing" || s.stage === "answering";
+
+  return (
+    <>
+      {(s.stage === "load" || s.stage === "ready") && !paused && <QuestionPicker view={view} s={s} go={go} />}
+
+      {s.question && (
+        <Card title={`السؤال ${s.round} (خاص بالمقدّم)`} aside={<span className="text-xs text-neutral-400">{s.questionShown ? "ظاهر على الشاشة" : "مخفي عن الشاشة"}</span>}>
+          <p className="text-xl font-bold text-white">{s.question.text}</p>
+          <p className="mt-2 text-lg text-emerald-300">الإجابة: {s.question.answer || "—"}</p>
+          {s.question.notes && <p className="mt-1 text-sm text-neutral-400">ملاحظة: {s.question.notes}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!s.questionShown && (
+              <Btn disabled={paused} onClick={() => go({ type: "show-question" })}>
+                <Eye className="size-4" /> اعرض السؤال
+              </Btn>
+            )}
+            {s.stage === "ready" && (
+              <Btn tone="primary" disabled={paused} onClick={() => go({ type: "open-buzzers" })}>
+                <Zap className="size-4" /> افتح الأزرار
+              </Btn>
+            )}
+            {!s.answerShown && (
+              <Btn disabled={paused} onClick={() => go({ type: "reveal-answer" })}>
+                <Eye className="size-4" /> اكشف الإجابة
+              </Btn>
+            )}
+            {open && (
+              <ConfirmBtn ask="إلغاء السؤال؟ ما أحد ياخذ علامة." disabled={paused} onConfirm={() => go({ type: "cancel-question" })}>
+                ألغِ السؤال
+              </ConfirmBtn>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {s.stage === "buzzing" && (
+        <Card title={s.phase === "steal" && s.stealTeam !== null ? `السؤال عند ${view.teams[s.stealTeam].name}` : s.phase === "all" ? "الأزرار مفتوحة للكل" : "الأزرار مفتوحة"}>
+          <p className="mb-3 animate-pulse text-green-300">بانتظار أول لاعب يضغط…</p>
+          <p className="mb-2 text-xs text-neutral-500">إذا جوال لاعب غير متصل، اختر اللاعب اللي سبق:</p>
+          <div className="grid grid-cols-2 gap-2">
+            {([0, 1] as TeamIndex[]).map((t) => (
+              <div key={t} className="flex flex-col gap-1.5">
+                {s.lineup[t].map((id) => (
+                  <Btn key={id} tone={t === 0 ? "team0" : "team1"} disabled={paused || !canBuzz(s, id)} onClick={() => go({ type: "set-responder", playerId: id })}>
+                    {name(id)}
+                  </Btn>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {s.stage === "answering" && s.responder && (
+        <Card title="يجيب الآن">
+          <p className="text-2xl font-black" style={{ color: view.teams[s.responder.team].color }}>
+            {name(s.responder.playerId)} <span className="text-base text-neutral-400">· {view.teams[s.responder.team].name}</span>
+          </p>
+          {s.phase !== "open" && <p className="mt-1 text-sm text-neutral-400">{s.phase === "steal" ? "السؤال انتقل بعد إجابة خاطئة." : "الأزرار مفتوحة للكل بعد غلط الفريقين."}</p>}
+          <div className="mt-4 flex gap-2">
+            <Btn tone="good" className="flex-1 py-4 text-lg" disabled={paused} onClick={() => go({ type: "judge", correct: true })}>
+              <Check className="size-5" /> صح
+            </Btn>
+            <Btn tone="bad" className="flex-1 py-4 text-lg" disabled={paused} onClick={() => go({ type: "judge", correct: false })}>
+              <X className="size-5" /> خطأ
+            </Btn>
+          </div>
+        </Card>
+      )}
+
+      {s.stage === "reward" && s.responder && <Reward view={view} s={s} go={go} />}
+
+      {s.stage === "done" && (
+        <Card title="انتهى السؤال">
+          <p className="text-xl font-bold text-white">
+            {!s.lastClaim ? "أُلغي السؤال بدون علامة" : s.lastClaim.kind === "self" ? `${name(s.lastClaim.by)} أخذ علامة خضراء` : `${name(s.lastClaim.by)} سحب علامة ${name(s.lastClaim.from)}`}
+          </p>
+          <Btn tone="primary" className="mt-4 w-full py-3 text-base" disabled={paused} onClick={() => go({ type: "next-question" })}>
+            السؤال التالي
+          </Btn>
+        </Card>
+      )}
+    </>
+  );
+}
+
+/** A right answer: a mark for the answerer, or take one from an opponent he names. */
+function Reward({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) {
+  const r = s.responder!;
+  const opp = other(r.team);
+  const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "لاعب";
+  const targets = s.lineup[opp].filter((id) => s.marks.includes(id));
+  return (
+    <Card title={`إجابة صحيحة: ${name(r.playerId)}`}>
+      <p className="mb-3 text-sm text-neutral-300">وش يختار؟</p>
+      <Btn tone="good" className="w-full py-4 text-lg" onClick={() => go({ type: "claim", kind: "self" })}>
+        <Check className="size-5" /> علامة خضراء لـ {name(r.playerId)}
+      </Btn>
+      <p className="mt-4 mb-2 text-sm text-neutral-300">أو يسحب علامة من {view.teams[opp].name}:</p>
+      {targets.length ? (
+        <div className="flex flex-wrap gap-2">
+          {targets.map((id) => (
+            <Btn key={id} tone="bad" className="flex-1" onClick={() => go({ type: "claim", kind: "pull", playerId: id })}>
+              اسحب علامة {name(id)}
+            </Btn>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-neutral-500">ما عندهم علامات تنسحب.</p>
+      )}
+    </Card>
+  );
+}
+
+function QuestionPicker({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) {
+  const [text, setText] = useState("");
+  const [answer, setAnswer] = useState("");
+  const usedIds = new Set(s.usedQuestionIds ?? []);
+  const bank = view.content.filter((q) => q.game === "possession");
+  const sorted = [...bank].sort((a, b) => Number(usedIds.has(a.id)) - Number(usedIds.has(b.id)));
+  return (
+    <Card title={s.question ? "غيّر السؤال" : `اختر السؤال ${s.round}`}>
+      {sorted.length > 0 ? (
+        <ul className="mb-4 flex max-h-64 flex-col gap-1.5 overflow-y-auto">
+          {sorted.map((q) => (
+            <li key={q.id}>
+              <button
+                type="button"
+                onClick={() => go({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } })}
+                className={`w-full rounded-xl border px-3 py-2 text-start text-sm transition hover:border-green-400/60 ${s.question?.id === q.id ? "border-green-400 bg-green-400/10" : "border-white/5 bg-black/20"} ${usedIds.has(q.id) ? "opacity-50" : ""}`}
+              >
+                <span className="text-white">{q.text}</span>
+                {q.answer && <span className="ms-2 text-emerald-300/80">← {q.answer}</span>}
+                {usedIds.has(q.id) && <span className="ms-2 text-xs text-neutral-500">(استُخدم)</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mb-3 text-sm text-neutral-500">ما فيه أسئلة للاستحواذ في بنك الأسئلة.</p>
+      )}
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          go({ type: "load", question: { id: null, text, answer, notes: "" } });
+          setText("");
+          setAnswer("");
+        }}
+      >
+        <p className="text-xs text-neutral-400">{bank.length ? "أو اكتب سؤالًا سريعًا:" : "اكتب السؤال:"}</p>
+        <input className={field} placeholder="السؤال" value={text} onChange={(e) => setText(e.target.value)} />
+        <input className={field} placeholder="الإجابة" value={answer} onChange={(e) => setAnswer(e.target.value)} />
+        <Btn type="submit" tone="primary" disabled={!text.trim()}>
+          حمّل السؤال
+        </Btn>
+      </form>
+    </Card>
+  );
+}
+
+function TimerCard({ s, go, offset }: { s: PossessionState; go: Go; offset: number }) {
+  const now = useNow(s.timer.startedAt !== null, offset);
+  const left = secondsLeft(s.timer, now);
+  const running = isRunning(s.timer, now);
+  return (
+    <Card title={<span className="flex items-center gap-2"><TimerIcon className="size-4" /> مؤقت الجواب</span>}>
+      <p className={`text-center text-6xl font-black tabular-nums ${left <= 3 && running ? "text-rose-400" : "text-white"}`}>{fmtTime(left)}</p>
+      <p className="mt-1 text-center text-xs text-neutral-500">يبدأ مع أول ضغطة ويوقف عند الصفر. أنت تحكم.</p>
+      <div className="mt-3 flex gap-2">
+        {running ? (
+          <Btn className="flex-1" onClick={() => go({ type: "timer", op: "pause" })}>
+            <Pause className="size-4" /> إيقاف
+          </Btn>
+        ) : (
+          <Btn tone="primary" className="flex-1" disabled={s.status !== "playing"} onClick={() => go({ type: "timer", op: "start" })}>
+            <Play className="size-4" /> {left > 0 && left * 1000 < s.timer.durationMs ? "استئناف" : "ابدأ"}
+          </Btn>
+        )}
+        <Btn onClick={() => go({ type: "timer", op: "reset" })}>
+          <RotateCcw className="size-4" />
+        </Btn>
+      </div>
+    </Card>
+  );
+}
+
+function Finished({ view, s }: { view: HostView; s: PossessionState }) {
+  return (
+    <Card title="انتهى الاستحواذ">
+      <p className="text-3xl font-black text-white">{s.winner === null ? "انتهت بدون فائز" : `الفائز: ${view.teams[s.winner].name}`}</p>
+      <p className="mt-1 text-neutral-400">يمكنك إعادة ضبط اللعبة لبدء مباراة جديدة.</p>
+    </Card>
+  );
+}

@@ -7,6 +7,7 @@ import type { PublicView } from "../../shared/types";
 import { useDisplay } from "../client";
 import { FootballDisplay } from "../games/FootballDisplay";
 import { LettersDisplay } from "../games/LettersDisplay";
+import { PossessionDisplay } from "../games/PossessionDisplay";
 import { SinJeemDisplay } from "../games/SinJeemDisplay";
 import { Top10Display } from "../games/Top10Display";
 
@@ -34,6 +35,8 @@ export function DisplayApp({ code }: { code: string }) {
         <LettersDisplay view={view} state={view.game.state} offset={offset.current} />
       ) : view.game?.id === "top10" ? (
         <Top10Display view={view} state={view.game.state} offset={offset.current} />
+      ) : view.game?.id === "possession" ? (
+        <PossessionDisplay view={view} state={view.game.state} offset={offset.current} />
       ) : view.game?.id === "football" ? (
         <FootballDisplay view={view} state={view.game.state} offset={offset.current} />
       ) : (

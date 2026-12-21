@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import { canBuzz, initPossession, possessionPublic, reducePossession, resetPossession } from "@/challenge/features/possession/logic";
+import type { PossessionAction, PossessionState } from "@/challenge/features/possession/types";
+import type { Player } from "@/challenge/shared/types";
+
+const now = 1000;
+const players: Player[] = [
+  { id: "a1", name: "علي", team: 0 },
+  { id: "a2", name: "سعد", team: 0 },
+  { id: "a3", name: "فهد", team: 0 },
+  { id: "b1", name: "خالد", team: 1 },
+  { id: "b2", name: "ناصر", team: 1 },
+  { id: "b3", name: "ماجد", team: 1 },
+];
+const ctx = { now, players };
+function run(s: PossessionState, ...actions: PossessionAction[]): PossessionState {
+  for (const a of actions) {
+    const r = reducePossession(s, a, ctx);
+    if (!r.ok) throw new Error(`${a.type}: ${r.error}`);
+    s = r.state;
+  }
+  return s;
+}
+const err = (s: PossessionState, a: PossessionAction) => {
+  const r = reducePossession(s, a, ctx);
+  return r.ok ? null : r.error;
+};
+const q = { id: "q1", text: "عاصمة عمان؟", answer: "مسقط", notes: "سري" };
+const started = () => run(initPossession(), { type: "configure", lineup: [["a1", "a2", "a3"], ["b1", "b2", "b3"]] }, { type: "start" });
+const open = (s = started()) => run(s, { type: "load", question: q }, { type: "open-buzzers" });
+/** One full question: `who` buzzes, is right and marks himself. */
+const markSelf = (s: PossessionState, who: string) => run(open(s), { type: "buzz", playerId: who }, { type: "judge", correct: true }, { type: "claim", kind: "self" }, { type: "next-question" });
+
+describe("الاستحواذ", () => {
+  it("allows at most three players a team", () => {
+    const s = run(initPossession());
+    expect(err(s, { type: "configure", lineup: [["a1", "a2", "a3", "b1"], []] })).toBeTruthy();
+    expect(err(s, { type: "start" })).toBeTruthy();
+  });
+
+  it("the first buzz answers and starts the timer", () => {
+    const s = run(open(), { type: "buzz", playerId: "b2" });
+    expect(s.stage).toBe("answering");
+    expect(s.responder).toEqual({ playerId: "b2", team: 1 });
+    expect(s.timer.startedAt).toBe(now);
+    expect(err(s, { type: "buzz", playerId: "a1" })).toBeTruthy();
+  });
+
+  it("a right answer can mark the answerer", () => {
+    let s = run(open(), { type: "buzz", playerId: "a1" }, { type: "judge", correct: true });
+    expect(s.stage).toBe("reward");
+    expect(s.timer.startedAt).toBeNull();
+    s = run(s, { type: "claim", kind: "self" });
+    expect(s.marks).toEqual(["a1"]);
+    expect(s.stage).toBe("done");
+  });
+
+  it("a player with a mark can't buzz", () => {
+    const s = open(markSelf(started(), "a1"));
+    expect(canBuzz(s, "a1")).toBe(false);
+    expect(err(s, { type: "buzz", playerId: "a1" })).toBeTruthy();
+    expect(err(s, { type: "set-responder", playerId: "a1" })).toBeTruthy();
+    expect(canBuzz(s, "a2")).toBe(true);
+  });
+
+  it("a right answer can take an opponent's mark instead, and the answerer gets none", () => {
+    let s = markSelf(started(), "a1");
+    s = run(open(s), { type: "buzz", playerId: "b1" }, { type: "judge", correct: true });
+    expect(err(s, { type: "claim", kind: "pull", playerId: "a2" })).toBeTruthy(); // a2 has no mark
+    expect(err(s, { type: "claim", kind: "pull", playerId: "b2" })).toBeTruthy(); // own team
+    s = run(s, { type: "claim", kind: "pull", playerId: "a1" });
+    expect(s.marks).toEqual([]);
+    expect(s.lastClaim).toMatchObject({ by: "b1", kind: "pull", from: "a1" });
+  });
+
+  it("can't take a mark when the opponent has none", () => {
+    const s = run(open(), { type: "buzz", playerId: "b1" }, { type: "judge", correct: true });
+    expect(err(s, { type: "claim", kind: "pull", playerId: "a1" })).toBeTruthy();
+  });
+
+  it("a wrong answer passes to the other team, then opens to everyone without a mark", () => {
+    let s = run(open(markSelf(started(), "a3")), { type: "buzz", playerId: "a1" }, { type: "judge", correct: false });
+    expect(s.stage).toBe("buzzing");
+    expect(s.phase).toBe("steal");
+    expect(s.stealTeam).toBe(1);
+    expect(canBuzz(s, "a2")).toBe(false);
+    expect(err(s, { type: "buzz", playerId: "a2" })).toBeTruthy();
+    s = run(s, { type: "buzz", playerId: "b1" }, { type: "judge", correct: false });
+    expect(s.phase).toBe("all");
+    // Everyone without a mark, the ones who missed included.
+    expect(canBuzz(s, "a1")).toBe(true);
+    expect(canBuzz(s, "b1")).toBe(true);
+    expect(canBuzz(s, "a3")).toBe(false);
+    s = run(s, { type: "buzz", playerId: "a1" }, { type: "judge", correct: false });
+    expect(s.phase).toBe("all");
+    expect(s.stage).toBe("buzzing");
+    s = run(s, { type: "buzz", playerId: "b3" }, { type: "judge", correct: true }, { type: "claim", kind: "self" });
+    expect(s.marks).toEqual(["a3", "b3"]);
+  });
+
+  it("the host can cancel a question; nobody gets a mark", () => {
+    const s = run(open(), { type: "buzz", playerId: "a1" }, { type: "judge", correct: false }, { type: "cancel-question" });
+    expect(s.stage).toBe("done");
+    expect(s.marks).toEqual([]);
+    expect(run(s, { type: "next-question" }).round).toBe(2);
+  });
+
+  it("the first team with every player marked wins", () => {
+    let s = markSelf(started(), "a1");
+    s = markSelf(s, "a2");
+    s = run(open(s), { type: "buzz", playerId: "a3" }, { type: "judge", correct: true }, { type: "claim", kind: "self" });
+    expect(s.status).toBe("finished");
+    expect(s.winner).toBe(0);
+  });
+
+  it("the TV sees no question before it is shown, no answer before it is revealed, no notes", () => {
+    let s = run(started(), { type: "load", question: q });
+    let p = possessionPublic(s, players);
+    expect(p.question).toBeNull();
+    expect(JSON.stringify(p)).not.toContain("مسقط");
+    expect(JSON.stringify(p)).not.toContain("سري");
+    s = run(s, { type: "open-buzzers" });
+    p = possessionPublic(s, players);
+    expect(p.question).toBe(q.text);
+    expect(p.answer).toBeNull();
+    s = run(s, { type: "buzz", playerId: "a1" }, { type: "judge", correct: true });
+    p = possessionPublic(s, players);
+    expect(p.answer).toBe("مسقط");
+    expect(p.lineup[0][0]).toEqual({ id: "a1", name: "علي", marked: false });
+  });
+
+  it("reset keeps the lineup and clears the marks", () => {
+    const s = resetPossession(markSelf(started(), "a1"));
+    expect(s.status).toBe("setup");
+    expect(s.marks).toEqual([]);
+    expect(s.lineup[0]).toEqual(["a1", "a2", "a3"]);
+  });
+});

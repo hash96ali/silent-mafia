@@ -12,6 +12,7 @@ import { FootballHost } from "../games/FootballHost";
 import { FOOTBALL_LOOK } from "../games/footballTheme";
 import { LettersHost } from "../games/LettersHost";
 import { SinJeemHost } from "../games/SinJeemHost";
+import { PossessionHost } from "../games/PossessionHost";
 import { Top10Host } from "../games/Top10Host";
 import { ContentPanel } from "./ContentPanel";
 import { TeamsPanel } from "./TeamsPanel";
@@ -23,7 +24,7 @@ const GAME_LIST: { id: GameId; built: boolean; blurb: string }[] = [
   { id: "letters", built: true, blurb: "لوحة الحروف والمسار" },
   { id: "sinJeem", built: true, blurb: "أسئلة عامة وأزرار سرعة" },
   { id: "top10", built: true, blurb: "عشر إجابات مرتبة" },
-  { id: "possession", built: false, blurb: "٣ لاعبين لكل فريق والعلامات الخضراء" },
+  { id: "possession", built: true, blurb: "٣ لاعبين لكل فريق والعلامات الخضراء" },
 ];
 
 export function HostApp() {
@@ -159,6 +160,7 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
         {tab === "games" && open === "letters" && <LettersHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && open === "sinJeem" && <SinJeemHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && open === "top10" && <Top10Host view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
+        {tab === "games" && open === "possession" && <PossessionHost view={view} run={run} offset={offset.current} onBack={() => setOpen(null)} />}
         {tab === "games" && !open && (
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
             <Card title="اختر اللعبة">

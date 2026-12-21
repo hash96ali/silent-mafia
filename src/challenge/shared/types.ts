@@ -6,6 +6,7 @@ import type { FootballPublic } from "../features/football/public";
 import type { FootballAction, FootballState } from "../features/football/types";
 import type { LettersAction, LettersPublic, LettersState } from "../features/letters/types";
 import type { SinJeemAction, SinJeemPublic, SinJeemState } from "../features/sin-jeem/types";
+import type { PossessionAction, PossessionPublic, PossessionState } from "../features/possession/types";
 import type { Top10Action, Top10Public, Top10State } from "../features/top10/types";
 
 export type TeamIndex = 0 | 1;
@@ -44,10 +45,10 @@ export type Question = {
 export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[] };
 
 /** Game states, keyed by game. Games not built yet have no entry. */
-export type GameStates = { sinJeem: SinJeemState; football: FootballState; letters: LettersState; top10: Top10State };
+export type GameStates = { sinJeem: SinJeemState; football: FootballState; letters: LettersState; top10: Top10State; possession: PossessionState };
 export type BuiltGameId = keyof GameStates;
-export type GameActions = { sinJeem: SinJeemAction; football: FootballAction; letters: LettersAction; top10: Top10Action };
-export type GamePublics = { sinJeem: SinJeemPublic; football: FootballPublic; letters: LettersPublic; top10: Top10Public };
+export type GameActions = { sinJeem: SinJeemAction; football: FootballAction; letters: LettersAction; top10: Top10Action; possession: PossessionAction };
+export type GamePublics = { sinJeem: SinJeemPublic; football: FootballPublic; letters: LettersPublic; top10: Top10Public; possession: PossessionPublic };
 
 export type ChallengeSession = {
   code: string;
