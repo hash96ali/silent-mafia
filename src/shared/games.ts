@@ -64,7 +64,7 @@ export const GAMES: GameEntry[] = [
     description: "عشر إجابات مرتبة لكل سؤال، والإجابة الأبعد في الترتيب نقاطها أكثر.",
     players: "فريقان",
     href: "/host?game=top10",
-    glow: "56 189 248",
+    glow: "52 211 153",
     icon: "top10",
   },
   {

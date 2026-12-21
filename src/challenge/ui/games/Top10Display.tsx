@@ -6,11 +6,11 @@ import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
 
-const SKY = "#38bdf8";
-/** The title: a sky-to-indigo neon sweep. */
-const NEON_TEXT = { backgroundImage: "linear-gradient(90deg, #7dd3fc, #818cf8, #38bdf8, #818cf8, #7dd3fc)", filter: "drop-shadow(0 0 1.6vh rgb(56 189 248 / 0.6))" };
+const GREEN = "#34d399";
+/** The title: a emerald-to-lime neon sweep. */
+const NEON_TEXT = { backgroundImage: "linear-gradient(90deg, #6ee7b7, #a3e635, #34d399, #a3e635, #6ee7b7)", filter: "drop-shadow(0 0 1.6vh rgb(16 185 129 / 0.6))" };
 /** Dark glass panel with a neon rim. */
-const glass = (rim: string) => ({ background: "rgb(6 10 24 / 0.85)", border: `0.2vw solid ${rim}`, boxShadow: `0 0 4vh ${rim}88, inset 0 0 3vh ${rim}22` });
+const glass = (rim: string) => ({ background: "rgb(3 16 10 / 0.85)", border: `0.2vw solid ${rim}`, boxShadow: `0 0 4vh ${rim}88, inset 0 0 3vh ${rim}22` });
 
 /** توب 10 on the TV: a lit answer board in the middle, two columns of 3D bars (1–5 and 6–10). */
 export function Top10Display({ view, state: s, offset }: { view: PublicView; state: Top10Public; offset: number }) {
@@ -40,7 +40,7 @@ export function Top10Display({ view, state: s, offset }: { view: PublicView; sta
 
           <div className="flex h-[13vh] items-center justify-center px-[6vw]">
             {s.question && (
-              <p key={s.question} className="tv-rise text-center text-[2.6vw] leading-snug font-black" style={{ textShadow: "0 0 3vh rgb(56 189 248 / 0.5)" }}>
+              <p key={s.question} className="tv-rise text-center text-[2.6vw] leading-snug font-black" style={{ textShadow: "0 0 3vh rgb(16 185 129 / 0.5)" }}>
                 {s.question}
               </p>
             )}
@@ -55,7 +55,7 @@ export function Top10Display({ view, state: s, offset }: { view: PublicView; sta
       {miss && <MissFlash key={miss.at} color={view.teams[miss.team].color} />}
 
       {s.status === "paused" && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#030510]/85">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#020b07]/85">
           <Pause className="size-[8vw]" />
           <p className="text-[4vw] font-black">متوقفة مؤقتًا</p>
         </div>
@@ -71,7 +71,7 @@ function TeamScore({ view, s, team }: { view: PublicView; s: Top10Public; team: 
     <div
       className={`flex items-center justify-between gap-[1.4vw] rounded-[1.6vw] border-[0.25vw] px-[2vw] py-[1.4vh] transition-all duration-500 ${team === 1 ? "flex-row-reverse" : ""}`}
       style={{
-        background: turn ? `${color}26` : "rgb(6 10 24 / 0.75)",
+        background: turn ? `${color}26` : "rgb(3 16 10 / 0.75)",
         borderColor: color,
         boxShadow: turn ? `0 0 0 0.3vw ${color}55, 0 0 7vh ${color}` : `0 0 3vh ${color}77, inset 0 0 3vh ${color}22`,
         transform: turn ? "scale(1.03)" : undefined,
@@ -95,7 +95,7 @@ function Board({ view, s, fresh }: { view: PublicView; s: Top10Public; fresh: nu
   return (
     <div className="relative flex flex-1 items-start justify-center">
       {/* Light pooling on the floor under the board. */}
-      <div className="pointer-events-none absolute bottom-[1vh] left-1/2 h-[14vh] w-[70vw] -translate-x-1/2 rounded-[50%] bg-sky-500/25 blur-[5vh]" aria-hidden />
+      <div className="pointer-events-none absolute bottom-[1vh] left-1/2 h-[14vh] w-[70vw] -translate-x-1/2 rounded-[50%] bg-emerald-500/25 blur-[5vh]" aria-hidden />
       <div
         className="tp-board relative grid w-[76vw] grid-flow-col grid-cols-2 grid-rows-5 gap-x-[2.1vw] gap-y-[1.7vh] rounded-[2vw] p-[1.6vw]"
         style={{ height: "52vh", transform: "perspective(2000px) rotateX(10deg)", transformOrigin: "50% 80%" }}
@@ -115,7 +115,7 @@ function Bar({ a, color, fresh }: { a: Top10Public["answers"][number]; color: st
       className={`tp-bar relative flex items-center gap-[1.2vw] rounded-[1vw] ps-[1vw] pe-[1.2vw] ${color ? "tp-bar-on" : ""} ${fresh ? "tp-flip" : ""}`}
       style={color ? ({ "--c": color } as React.CSSProperties) : undefined}
     >
-      <span className="tp-orb flex size-[8vh] shrink-0 items-center justify-center rounded-full text-[4.6vh] font-black text-[#04121f] tabular-nums">{a.rank}</span>
+      <span className="tp-orb flex size-[8vh] shrink-0 items-center justify-center rounded-full text-[4.6vh] font-black text-[#03140c] tabular-nums">{a.rank}</span>
       <span className={`min-w-0 flex-1 truncate text-[2.4vw] font-black ${shown && !color ? "text-white/50" : "text-white"}`} style={color ? { textShadow: "0 0.3vh 0.8vh rgb(0 0 0 / 0.5)" } : undefined}>
         {a.text ?? ""}
       </span>
@@ -174,7 +174,7 @@ function MissFlash({ color }: { color: string }) {
 
 function Final({ view, s }: { view: PublicView; s: Top10Public }) {
   const w: TeamIndex | null = s.scores[0] === s.scores[1] ? null : s.scores[0] > s.scores[1] ? 0 : 1;
-  const color = w === null ? SKY : view.teams[w].color;
+  const color = w === null ? GREEN : view.teams[w].color;
   return (
     <div className="relative flex h-full flex-col items-center justify-center gap-[3vh] text-center">
       <div className="pointer-events-none absolute top-1/2 left-1/2 size-[70vh] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[10vh]" style={{ background: `${color}33` }} aria-hidden />

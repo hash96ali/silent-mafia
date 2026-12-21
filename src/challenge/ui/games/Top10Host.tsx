@@ -13,10 +13,10 @@ type Go = (a: Top10Action) => void;
 
 /** توب 10's own colours for the host panel's buttons. */
 export const TOP10_VARS = {
-  "--acc-1": "#7dd3fc",
-  "--acc-2": "#0ea5e9",
+  "--acc-1": "#6ee7b7",
+  "--acc-2": "#10b981",
   "--acc-ink": "#ffffff",
-  "--acc-glow": "rgb(56 189 248 / 0.4)",
+  "--acc-glow": "rgb(16 185 129 / 0.4)",
 } as React.CSSProperties;
 
 export function Top10Host({ view, run, offset, onBack }: { view: HostView; run: Run; offset: number; onBack: () => void }) {
@@ -30,7 +30,7 @@ export function Top10Host({ view, run, offset, onBack }: { view: HostView; run: 
         <Btn onClick={onBack}>
           <ArrowRight className="size-4" /> الألعاب
         </Btn>
-        <h2 className="bg-gradient-to-l from-sky-300 via-cyan-200 to-indigo-300 bg-clip-text text-2xl font-black text-transparent">توب 10</h2>
+        <h2 className="bg-gradient-to-l from-emerald-300 via-lime-200 to-green-300 bg-clip-text text-2xl font-black text-transparent">توب 10</h2>
         <StatusPill s={s} />
         <div className="ms-auto flex flex-wrap gap-2">
           <Btn tone={onScreen ? "ghost" : "primary"} disabled={onScreen} onClick={() => run({ type: "display:show", game: "top10" })}>
@@ -90,7 +90,7 @@ export function Top10Host({ view, run, offset, onBack }: { view: HostView; run: 
 
 function StatusPill({ s }: { s: Top10State }) {
   const label = { setup: "الإعداد", playing: `السؤال ${s.round} من ${s.totalQuestions}`, paused: "متوقفة مؤقتًا", finished: "انتهت" }[s.status];
-  return <span className="rounded-full bg-sky-500/15 px-3 py-1 text-sm text-sky-100">{label}</span>;
+  return <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-sm text-emerald-100">{label}</span>;
 }
 
 function Setup({ s, go }: { s: Top10State; go: Go }) {
@@ -204,7 +204,7 @@ function Play_({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
                     className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start transition ${canTake ? "border-white/10 bg-black/30 hover:border-emerald-400/70 hover:bg-emerald-500/10" : "border-white/5 bg-black/20"}`}
                     style={owner !== null ? { borderColor: `${view.teams[owner].color}88`, background: `${view.teams[owner].color}1f` } : undefined}
                   >
-                    <span className="w-8 shrink-0 text-center text-lg font-black text-sky-300 tabular-nums">{rank}</span>
+                    <span className="w-8 shrink-0 text-center text-lg font-black text-emerald-300 tabular-nums">{rank}</span>
                     <span className={`flex-1 font-bold ${open ? "text-white" : owner !== null ? "text-white" : "text-neutral-500"}`}>{a}</span>
                     {owner !== null ? (
                       <span className="text-xs font-bold" style={{ color: view.teams[owner].color }}>
@@ -251,7 +251,7 @@ function QuestionPicker({ view, s, go }: { view: HostView; s: Top10State; go: Go
               <button
                 type="button"
                 onClick={() => go({ type: "load", question: { id: q.id, text: q.text, answers: q.items ?? [], notes: q.notes } })}
-                className={`w-full rounded-xl border px-3 py-2 text-start text-sm transition hover:border-sky-400/60 ${s.question?.id === q.id ? "border-sky-400 bg-sky-400/10" : "border-white/5 bg-black/20"} ${usedIds.has(q.id) ? "opacity-50" : ""}`}
+                className={`w-full rounded-xl border px-3 py-2 text-start text-sm transition hover:border-emerald-400/60 ${s.question?.id === q.id ? "border-emerald-400 bg-emerald-400/10" : "border-white/5 bg-black/20"} ${usedIds.has(q.id) ? "opacity-50" : ""}`}
               >
                 <span className="text-white">{q.text}</span>
                 {usedIds.has(q.id) && <span className="ms-2 text-xs text-neutral-500">(استُخدم)</span>}
