@@ -92,6 +92,8 @@ export type PublicView = {
   teams: [Team, Team];
   activeGame: BuiltGameId | null;
   game: { [G in BuiltGameId]: { id: G; state: GamePublics[G] } }[BuiltGameId] | null;
+  /** Each game's status, so the waiting screen can show which are played. */
+  statuses?: Record<BuiltGameId, GameStatus>;
   serverNow: number;
 };
 

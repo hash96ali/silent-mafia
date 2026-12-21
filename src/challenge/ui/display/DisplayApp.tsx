@@ -1,9 +1,10 @@
 "use client";
 
-import { WifiOff } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
-import type { PublicView } from "../../shared/types";
+import { Check, WifiOff } from "lucide-react";
+import { ICONS, THEMES } from "@/components/menu/Menu";
+import { GAMES } from "@/shared/games";
+
+import { GAME_NAMES, type BuiltGameId, type PublicView } from "../../shared/types";
 import { useDisplay } from "../client";
 import { FootballDisplay } from "../games/FootballDisplay";
 import { LettersDisplay } from "../games/LettersDisplay";
@@ -52,28 +53,56 @@ export function DisplayApp({ code }: { code: string }) {
 }
 
 function Waiting({ view }: { view: PublicView }) {
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
+  const games = GAMES.filter((g) => g.id in GAME_NAMES);
+  const theme = THEMES.studio;
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-[4vh] text-center">
-      <h1 className="tv-rise text-[6vw] leading-tight font-black">التحدي Arena</h1>
-      <div className="tv-rise flex items-center gap-[4vw] text-[3vw] font-black" style={{ animationDelay: "0.15s" }}>
-        <span style={{ color: view.teams[0].color, textShadow: `0 0 30px ${view.teams[0].color}` }}>{view.teams[0].name}</span>
-        <span className="text-[2vw] text-neutral-500">ضد</span>
-        <span style={{ color: view.teams[1].color, textShadow: `0 0 30px ${view.teams[1].color}` }}>{view.teams[1].name}</span>
-      </div>
-      <p className="tv-pulse text-[1.8vw] text-neutral-400">بانتظار المقدّم لبدء اللعبة…</p>
-      {origin && (
-        <div className="absolute bottom-[4vh] left-[3vw] flex items-center gap-4 rounded-2xl bg-white/5 p-3 pe-6">
-          <div className="rounded-xl bg-white p-2">
-            <QRCodeSVG value={`${origin}/buzz/${view.code}`} size={140} />
-          </div>
-          <div className="text-start">
-            <p className="text-[1.4vw] font-bold">أزرار اللاعبين</p>
-            <p className="text-[1.1vw] text-neutral-400">امسح الرمز واختر اسمك</p>
-          </div>
+    <div className="flex h-full flex-col items-center justify-between px-[5vw] py-[5vh] text-center" style={{ background: theme.background }}>
+      <header className="flex flex-col items-center gap-[1.6vh]">
+        <h1 className="tv-rise text-[4.6vw] leading-tight font-black" style={theme.title}>
+          التحدي Arena
+        </h1>
+        <div className="tv-rise flex items-center gap-[3vw] text-[2.6vw] font-black" style={{ animationDelay: "0.1s" }}>
+          <span style={{ color: view.teams[0].color, textShadow: `0 0 30px ${view.teams[0].color}` }}>{view.teams[0].name}</span>
+          <span className="text-[1.6vw] text-neutral-500">ضد</span>
+          <span style={{ color: view.teams[1].color, textShadow: `0 0 30px ${view.teams[1].color}` }}>{view.teams[1].name}</span>
         </div>
-      )}
+      </header>
+
+      <ul className="flex w-full flex-wrap justify-center gap-[1.8vw]">
+        {games.map((g, i) => {
+          const Icon = ICONS[g.icon];
+          const status = view.statuses?.[g.id as BuiltGameId];
+          const done = status === "finished";
+          const live = status === "playing" || status === "paused";
+          return (
+            <li
+              key={g.id}
+              className="tv-rise relative flex w-[28vw] items-center gap-[1.6vw] rounded-[2vw] px-[2vw] py-[3vh] text-start"
+              style={{ animationDelay: `${0.15 + i * 0.07}s`, ...(done ? theme.cardSoon : theme.card(g.glow)) }}
+            >
+              {(done || live) && (
+                <span className="absolute top-[1.2vw] left-[1.2vw] flex items-center gap-[0.4vw] rounded-full px-[0.8vw] py-[0.2vw] text-[1vw] font-bold" style={{ background: "rgb(255 255 255 / 0.12)", color: done ? theme.muted : "#fff" }}>
+                  {done ? <Check className="size-[1.1vw]" /> : null}
+                  {done ? "انلعبت" : "جارية"}
+                </span>
+              )}
+              <span className="flex size-[6vw] shrink-0 items-center justify-center rounded-[1.4vw]" style={theme.iconBox(g.glow)}>
+                <Icon className="size-[3.4vw]" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[2.4vw] leading-tight font-black text-white">{g.name}</span>
+                <span className="text-[1.2vw] font-bold" style={{ color: `rgb(${g.glow})` }}>
+                  {g.tagline}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <p className="tv-pulse text-[1.8vw] font-bold" style={{ color: theme.subtitle }}>
+        اختاروا اللعبة اللي تبونها
+      </p>
     </div>
   );
 }

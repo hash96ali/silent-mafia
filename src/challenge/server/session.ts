@@ -234,7 +234,8 @@ export function publicView(s: ChallengeSession, now: number): PublicView {
             : s.activeGame === "possession"
               ? { id: "possession", state: possessionPublic(s.games.possession, s.players) }
               : null;
-  return { code: s.code, teams: s.teams, activeGame: s.activeGame, game, serverNow: now };
+  const statuses = Object.fromEntries(Object.entries(s.games).map(([id, g]) => [id, g.status])) as Record<BuiltGameId, GameStatus>;
+  return { code: s.code, teams: s.teams, activeGame: s.activeGame, game, statuses, serverNow: now };
 }
 
 export function buzzView(s: ChallengeSession, player: Player, now: number): BuzzView {
