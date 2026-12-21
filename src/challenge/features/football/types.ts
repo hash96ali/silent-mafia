@@ -37,6 +37,8 @@ export type HabdState = {
   estimatesShown: boolean;
   /** Set when the answer is revealed. */
   result: [number, number] | null;
+  /** Bank questions already played this match, so the next round pulls a new one. */
+  used?: string[];
 };
 export type HabdAction =
   | { type: "load"; question: { id: string | null; text: string; answer: number; notes: string } }

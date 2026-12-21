@@ -1108,6 +1108,21 @@ function Habd({ view, s, go }: Ctx) {
   const fmt = (n: number) => n.toLocaleString("en-US");
   const ready = !h.estimates.includes(null);
   const step = !h.questionShown ? 1 : !ready ? 2 : !h.estimatesShown ? 3 : 4;
+  // Questions come from the bank in its order, each once per match.
+  const nextQ =
+    view.content.find(
+      (q) =>
+        q.game === "football" &&
+        q.sub === "habd" &&
+        Number.isFinite(Number(q.answer)) &&
+        q.answer.trim() !== "" &&
+        !(h.used ?? []).includes(q.id),
+    ) ?? null;
+  const pull = () => {
+    if (!nextQ) return;
+    go(sub("habd", { type: "load", question: { id: nextQ.id, text: nextQ.text, answer: Number(nextQ.answer), notes: nextQ.notes } }));
+    go(sub("habd", { type: "show-question" }));
+  };
   const send = (t: TeamIndex) => {
     const v = Number(est[t].replace(/,/g, ""));
     if (est[t].trim() === "" || !Number.isFinite(v)) return;
@@ -1118,38 +1133,16 @@ function Habd({ view, s, go }: Ctx) {
     <>
       <RoundHead title="الهبد" round={h.round} total={h.total} />
       {h.stage === "pick" && (
-        <Card title="اختر السؤال (الجواب رقم)">
-          <BankList
-            view={view}
-            subId="habd"
-            used={[]}
-            onPick={(q) =>
-              go(
-                sub("habd", {
-                  type: "load",
-                  question: {
-                    id: q.id,
-                    text: q.text,
-                    answer: Number(q.answer),
-                    notes: q.notes,
-                  },
-                }),
-              )
-            }
-            render={(q) => (
-              <span className="flex items-center gap-3">
-                <span className="flex-1">{q.text}</span>
-                <span
-                  className="rounded-md bg-[#2f6bff]/20 px-2 py-0.5 text-xs font-black text-blue-100 tabular-nums"
-                  dir="ltr"
-                >
-                  {Number.isFinite(Number(q.answer))
-                    ? fmt(Number(q.answer))
-                    : q.answer}
-                </span>
-              </span>
-            )}
-          />
+        <Card title="السؤال">
+          {nextQ ? (
+            <Btn tone="primary" className="w-full py-4 text-lg" onClick={pull}>
+              <Eye className="size-5" /> اعرض سؤال الجولة {h.round}
+            </Btn>
+          ) : (
+            <p className="rounded-xl border border-dashed border-white/15 p-4 text-center text-sm text-neutral-400">
+              خلصت أسئلة الهبد في البنك. ضيف أسئلة من تبويب «بنك الأسئلة».
+            </p>
+          )}
         </Card>
       )}
       {h.question && (
@@ -1304,7 +1297,11 @@ function Habd({ view, s, go }: Ctx) {
           </div>
           <NextBtn
             last={h.round >= h.total}
-            onClick={() => go(sub("habd", { type: "next-round" }))}
+            onClick={() => {
+              go(sub("habd", { type: "next-round" }));
+              // The next round's question goes straight to the TV.
+              if (h.round < h.total) pull();
+            }}
           />
         </Card>
       )}

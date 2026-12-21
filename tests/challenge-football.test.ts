@@ -72,6 +72,15 @@ describe("rules screen", () => {
 });
 
 describe("الهبد", () => {
+  it("remembers played bank questions across rounds", () => {
+    let s = started(["habd"]);
+    const q = (id: string) => sub("habd", { type: "load", question: { id, text: "س", answer: 5, notes: "" } });
+    for (const a of [q("q1"), sub("habd", { type: "estimate", team: 0, value: 4 }), sub("habd", { type: "estimate", team: 1, value: 9 }), sub("habd", { type: "reveal-answer" }), sub("habd", { type: "next-round" })]) s = run(s, a);
+    expect(s.subs.habd.round).toBe(2);
+    s = run(s, q("q2"));
+    expect(s.subs.habd.used).toEqual(["q1", "q2"]);
+  });
+
   it("scores closest 1, exact 2, equal distance 1 each, both exact 2 each", () => {
     expect(habdScore(100, [90, 120])).toEqual([1, 0]);
     expect(habdScore(100, [100, 101])).toEqual([2, 0]);

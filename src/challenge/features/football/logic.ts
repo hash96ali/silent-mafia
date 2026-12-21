@@ -149,7 +149,9 @@ export function reduceHabd(s: HabdState, a: HabdAction, ctx: SubCtx): SubResult<
       const answer = Number(a.question?.answer);
       if (!text) return err("اكتب السؤال.");
       if (!Number.isFinite(answer)) return err("الجواب لازم يكون رقم.");
-      return okS({ ...s, stage: "question", question: { id: a.question.id ?? null, text, answer, notes: cleanText(a.question.notes, 1000) }, questionShown: false, estimates: [null, null], estimatesShown: false, result: null });
+      const id = typeof a.question.id === "string" ? a.question.id : null;
+      const used = id && !(s.used ?? []).includes(id) ? [...(s.used ?? []), id] : (s.used ?? []);
+      return okS({ ...s, stage: "question", question: { id, text, answer, notes: cleanText(a.question.notes, 1000) }, questionShown: false, estimates: [null, null], estimatesShown: false, result: null, used });
     }
     case "show-question":
       if (s.stage !== "question") return err("لا يوجد سؤال.");
@@ -176,7 +178,7 @@ export function reduceHabd(s: HabdState, a: HabdAction, ctx: SubCtx): SubResult<
     case "next-round":
       if (s.stage !== "revealed") return err("اكشف الجواب أولًا.");
       if (s.round >= s.total) return okS({ ...s, done: true });
-      return okS({ ...initHabd(s.total), round: s.round + 1 });
+      return okS({ ...initHabd(s.total), round: s.round + 1, used: s.used ?? [] });
   }
   return err("طلب غير معروف.");
 }
