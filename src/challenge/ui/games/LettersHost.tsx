@@ -235,7 +235,16 @@ function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
             </>
           )}
         </div>
-        <HexBoard cells={s.cells} teams={view.teams} vertical={s.vertical} selected={s.cell} path={s.path} onPick={canPick ? (i) => go({ type: "pick", cell: i }) : undefined} className="mx-auto block w-full max-w-lg" />
+        <HexBoard cells={s.cells} teams={view.teams} vertical={s.vertical} selected={s.cell} path={s.path} onPick={
+            canPick
+              ? (i) => {
+                  go({ type: "pick", cell: i });
+                  // Picking a letter draws a random question for it straight away.
+                  const act = drawAction(view, { ...s, question: null }, s.cells[i]?.letter ?? "");
+                  if (act) go(act);
+                }
+              : undefined
+          } className="mx-auto block w-full max-w-lg" />
       </Card>
 
       {bothMissed && (
@@ -339,31 +348,43 @@ function Play_({ view, s, go }: { view: HostView; s: LettersState; go: Go }) {
   );
 }
 
+/** A load action for a random bank question of this letter, not played yet this game (else any but the current one). */
+function drawAction(view: HostView, s: LettersState, letter: string): LettersAction | null {
+  const usedIds = new Set(s.usedQuestionIds ?? []);
+  const bank = view.content.filter((q) => q.game === "letters" && q.sub === letter);
+  const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
+  const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
+  const q = from[Math.floor(Math.random() * from.length)];
+  return q ? { type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } } : null;
+}
+
 function QuestionPicker({ view, s, letter, go }: { view: HostView; s: LettersState; letter: string; go: Go }) {
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState("");
   const usedIds = new Set(s.usedQuestionIds ?? []);
   const bank = view.content.filter((q) => q.game === "letters" && q.sub === letter);
-  // Fresh questions first.
-  const sorted = [...bank].sort((a, b) => Number(usedIds.has(a.id)) - Number(usedIds.has(b.id)));
+  const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
+  const draw = () => {
+    const act = drawAction(view, s, letter);
+    if (act) go(act);
+  };
   return (
-    <Card title={s.question ? `غيّر سؤال «${letter}»` : `اختر سؤال حرف «${letter}»`}>
-      {sorted.length > 0 ? (
-        <ul className="mb-4 flex max-h-64 flex-col gap-1.5 overflow-y-auto">
-          {sorted.map((q) => (
-            <li key={q.id}>
-              <button
-                type="button"
-                onClick={() => go({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } })}
-                className={`w-full rounded-xl border px-3 py-2 text-start text-sm transition hover:border-fuchsia-400/60 ${s.question?.id === q.id ? "border-fuchsia-400 bg-fuchsia-400/10" : "border-white/5 bg-black/20"} ${usedIds.has(q.id) ? "opacity-50" : ""}`}
-              >
-                <span className="text-white">{q.text}</span>
-                {q.answer && <span className="ms-2 text-emerald-300/80">← {q.answer}</span>}
-                {usedIds.has(q.id) && <span className="ms-2 text-xs text-neutral-500">(استُخدم)</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+    <Card title={`سؤال حرف «${letter}»`}>
+      {bank.length > 0 ? (
+        <div className="mb-4 flex flex-col gap-2">
+          <Btn tone={s.question ? "ghost" : "primary"} className="w-full py-3 text-base" onClick={draw}>
+            <Shuffle className="size-4" /> {s.question ? "سؤال ثاني عشوائي" : "اسحب سؤال عشوائي"}
+          </Btn>
+          <p className="text-center text-xs text-neutral-500">
+            {fresh.length ? (
+              <>
+                باقي <bdi>{fresh.length}</bdi> ما انلعبت من <bdi>{bank.length}</bdi> لهالحرف
+              </>
+            ) : (
+              "انلعبت كلها، السحب يعيد منها"
+            )}
+          </p>
+        </div>
       ) : (
         <p className="mb-3 text-sm text-neutral-500">ما فيه أسئلة لحرف «{letter}» في بنك الأسئلة.</p>
       )}
