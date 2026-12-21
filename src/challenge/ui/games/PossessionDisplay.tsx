@@ -101,43 +101,71 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
         </div>
       )}
       {raised && <div key={raised} className="ps-beam pointer-events-none absolute bottom-[6vh] left-1/2 h-[46vh] w-[7vh] -translate-x-1/2 origin-bottom rounded-full bg-gradient-to-t from-green-400/70 to-transparent blur-[1vh]" aria-hidden />}
-      <svg viewBox="0 0 120 260" className={`h-[40vh] w-auto transition-opacity duration-500 ${turn ? "ps-turn" : ""} ${p.banned ? "opacity-35" : ""}`} style={turn ? undefined : { filter: `drop-shadow(0 0 1.6vh ${p.marked ? GREEN + "99" : color + "55"})` }}>
+      <svg
+        viewBox="0 0 136 270"
+        className={`h-[40vh] w-auto transition-opacity duration-500 ${turn ? "ps-turn" : ""} ${p.banned ? "opacity-35" : ""}`}
+        style={turn ? undefined : { filter: p.marked ? "drop-shadow(0 0 2.2vh rgb(74 222 128 / 0.35))" : "drop-shadow(0 1vh 1.4vh rgb(0 0 0 / 0.6))" }}
+      >
         <defs>
+          {/* Sandstone lit from the left: front face, the shaded side, and the sunlit tops. */}
           <linearGradient id={`stone-${p.id}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#17120b" />
-            <stop offset="0.45" stopColor="#2e2619" />
-            <stop offset="1" stopColor="#0d0a06" />
+            <stop offset="0" stopColor="#5b4a33" />
+            <stop offset="0.35" stopColor="#8a7352" />
+            <stop offset="1" stopColor="#4a3c29" />
           </linearGradient>
-          <linearGradient id={`flag-${p.id}`} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#dcfce7" />
-            <stop offset="0.35" stopColor="#4ade80" />
-            <stop offset="1" stopColor="#15803d" />
+          <linearGradient id={`side-${p.id}`} x1="0" x2="1">
+            <stop offset="0" stopColor="#2e2417" />
+            <stop offset="1" stopColor="#1a140c" />
+          </linearGradient>
+          <linearGradient id={`flag-${p.id}`} x1="0" x2="1">
+            <stop offset="0" stopColor="#14532d" />
+            <stop offset="0.4" stopColor="#22c55e" />
+            <stop offset="0.7" stopColor="#15803d" />
+            <stop offset="1" stopColor="#166534" />
           </linearGradient>
         </defs>
-        {/* Pole */}
-        <rect x="57" y="8" width="5" height="116" rx="2.5" fill={p.marked ? "#d1fae5" : "#3f4b45"} />
-        <circle cx="59.5" cy="8" r="5" fill={p.marked ? "#bbf7d0" : "#4b5852"} />
+        <ellipse cx="68" cy="262" rx="60" ry="6" fill="#000" opacity="0.55" />
+        {/* Pole, standing on the roof */}
+        <rect x="65" y="10" width="3" height="118" fill={p.marked ? "#e6cf9f" : "#8c7a5c"} />
+        <circle cx="66.5" cy="10" r="3" fill={p.marked ? "#f3e4c2" : "#a58b63"} />
         {/* Flag */}
         {p.marked && (
           <g key={raised ?? "up"} className={raised ? "ps-raise" : undefined} style={{ "--drop": "90px" } as React.CSSProperties}>
             <g className="ps-wave" style={{ transformBox: "fill-box" }}>
-              <path d="M62 14 C80 8 96 22 114 16 L114 52 C96 58 80 44 62 50 Z" fill={`url(#flag-${p.id})`} stroke="#bbf7d0" strokeWidth="1.5" />
+              <path d="M68 18 C84 12 98 26 116 20 C112 30 114 42 118 52 C100 58 86 46 68 52 Z" fill={`url(#flag-${p.id})`} />
+              <path d="M68 18 C84 12 98 26 116 20" stroke="rgb(255 255 255 / 0.35)" strokeWidth="1" fill="none" />
             </g>
           </g>
         )}
         {!p.marked && fell && (
           <g key={fell} className="ps-fall" style={{ "--drop": "100px", transformBox: "fill-box", transformOrigin: "0 0" } as React.CSSProperties}>
-            <path d="M62 14 C80 8 96 22 114 16 L114 52 C96 58 80 44 62 50 Z" fill="#4ade80" />
+            <path d="M68 18 C84 12 98 26 116 20 C112 30 114 42 118 52 C100 58 86 46 68 52 Z" fill={`url(#flag-${p.id})`} />
           </g>
         )}
-        {/* Battlements */}
-        <path d="M18 124 h16 v12 h12 v-12 h28 v12 h12 v-12 h16 v26 H18 Z" fill={`url(#stone-${p.id})`} stroke={color} strokeWidth="2.5" />
-        {/* Body */}
-        <path d="M24 150 H96 L104 252 H16 Z" fill={`url(#stone-${p.id})`} stroke={color} strokeWidth="2.5" />
-        <path d="M20 200 H100" stroke={color} strokeOpacity="0.35" strokeWidth="2" />
-        {/* Window: glows green once captured */}
-        <path d="M50 214 v-22 a10 10 0 0 1 20 0 v22 Z" fill={p.marked ? "#4ade80" : "#060402"} stroke={color} strokeWidth="2" style={p.marked ? { filter: "drop-shadow(0 0 6px #4ade80)" } : undefined} />
-        <rect x="12" y="248" width="96" height="10" rx="3" fill={color} opacity="0.9" />
+        {/* Body: side face, then front face with stone courses */}
+        <path d="M96 150 L110 142 L116 248 L102 256 Z" fill={`url(#side-${p.id})`} />
+        {[160, 174, 188, 202, 216, 230, 244].map((y) => (
+          <path key={`s${y}`} d={`M${96 + (y - 150) * 0.057} ${y} L${110 + (y - 150) * 0.057} ${y - 8}`} stroke="rgb(0 0 0 / 0.35)" strokeWidth="1" />
+        ))}
+        <path d="M24 150 H96 L102 256 H18 Z" fill={`url(#stone-${p.id})`} />
+        {[162, 176, 190, 204, 218, 232, 246].map((y) => (
+          <path key={y} d={`M${24 - (y - 150) * 0.057} ${y} H${96 + (y - 150) * 0.057}`} stroke="rgb(0 0 0 / 0.33)" strokeWidth="1.2" />
+        ))}
+        {[150, 162, 176, 190, 204, 218, 232, 246].map((y, k) =>
+          (k % 2 ? [44, 68, 88] : [34, 56, 78]).map((x) => <path key={`${y}-${x}`} d={`M${x} ${y} v${y === 246 ? 10 : y === 150 ? 12 : 14}`} stroke="rgb(0 0 0 / 0.27)" strokeWidth="1.2" />),
+        )}
+        <path d="M96 150 L102 256" stroke="rgb(255 240 210 / 0.12)" strokeWidth="1" />
+        {/* Battlements: side, roof tops (sunlit), then the front */}
+        <path d="M102 128 L116 120 L116 142 L102 150 Z" fill={`url(#side-${p.id})`} />
+        <path d="M32 138 L46 130 L58 130 L44 138 Z M76 138 L90 130 L102 130 L88 138 Z" fill="#6b583c" />
+        <path d="M18 128 L32 120 L46 120 L32 128 Z M44 128 L58 120 L90 120 L76 128 Z M88 128 L102 120 L116 120 L102 128 Z" fill="#b89c70" />
+        <path d="M18 128 h14 v10 h12 v-10 h32 v10 h12 v-10 h14 v22 H18 Z" fill={`url(#stone-${p.id})`} />
+        <path d="M18 150 H102" stroke="rgb(0 0 0 / 0.45)" strokeWidth="2" />
+        {/* Window: always dark; the flag alone shows the mark */}
+        <path d="M53 216 v-20 a7 7 0 0 1 14 0 v20 Z" fill="#0a0704" />
+        <path d="M67 216 v-20 l3 -2 v20 Z" fill="#1a140c" />
+        {/* Ground line in the team's colour */}
+        <path d="M14 256 H106 L120 248 V252 L106 260 H14 Z" fill={color} opacity="0.85" />
       </svg>
       <span
         className="mt-[1vh] min-w-[10vw] rounded-[0.9vw] px-[1vw] py-[0.6vh] text-center text-[1.9vw] leading-tight font-black transition-colors duration-300"
