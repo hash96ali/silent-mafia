@@ -263,7 +263,7 @@ export type FootballState = {
   briefing?: boolean;
   /** Bank items already drawn this match, so random draws don't repeat. */
   drawn?: string[];
-  /** The match's level, picked before it starts. Bank draws only take questions of this level (or with none). */
+  /** The match's level, picked before it starts. Bank draws only take questions of this level (or with none); «بنك» itself mixes every level. */
   level?: Level;
   subs: SubStates;
 };

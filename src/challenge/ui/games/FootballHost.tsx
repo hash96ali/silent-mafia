@@ -41,6 +41,7 @@ import { subBrief } from "../../features/football/rules";
 import { isRunning } from "../../shared/timer";
 import {
   fitsLevel,
+  MIXED_LEVEL_SUBS,
   LEVEL_NAMES,
   LEVELS,
   type HostView,
@@ -886,7 +887,7 @@ function BankDraw({
   if (!pool.length)
     return (
       <p className="rounded-xl border border-dashed border-white/15 p-4 text-center text-sm text-neutral-400">
-        {level
+        {level && !MIXED_LEVEL_SUBS.includes(subId)
           ? `ما فيه أسئلة «${LEVEL_NAMES[level]}» في بنك ${SUB_NAMES[subId]}.`
           : `بنك ${SUB_NAMES[subId]} فاضي.`}{" "}
         جهّز الأسئلة من تبويب «بنك الأسئلة».

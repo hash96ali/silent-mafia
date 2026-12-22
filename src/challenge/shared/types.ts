@@ -28,8 +28,11 @@ export type HistoryEntry = { at: number; round: number; text: string };
 export type Level = "easy" | "medium" | "hard" | "insane";
 export const LEVELS: Level[] = ["easy", "medium", "hard", "insane"];
 export const LEVEL_NAMES: Record<Level, string> = { easy: "سهل", medium: "متوسط", hard: "صعب", insane: "فل حنكه" };
-/** A question fits a match's level when they match, or when either has no level yet. */
-export const fitsLevel = (q: { level?: Level }, level: Level | undefined): boolean => !level || !q.level || q.level === level;
+/** Round types drawn from every level, whatever the match's level: «بنك» mixes easy and hard by luck. */
+export const MIXED_LEVEL_SUBS: readonly string[] = ["bank"];
+/** A question fits a match's level when they match, when either has no level yet, or when its round mixes levels. */
+export const fitsLevel = (q: { level?: Level; sub?: string | null }, level: Level | undefined): boolean =>
+  !level || !q.level || q.level === level || (!!q.sub && MIXED_LEVEL_SUBS.includes(q.sub));
 
 /** A question in the shared bank, always tied to one game (and subcategory). */
 export type Question = {

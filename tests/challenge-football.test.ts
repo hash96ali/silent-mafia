@@ -496,6 +496,15 @@ describe("levels", () => {
     expect(qs.filter((q) => fitsLevel(q, undefined))).toHaveLength(3);
     expect(LEVEL_NAMES.insane).toBe("فل حنكه");
   });
+
+  it("بنك draws from every level, mixed, whatever the match's level", () => {
+    const qs = [
+      { sub: "bank", level: "easy" as const },
+      { sub: "bank", level: "insane" as const },
+      { sub: "who", level: "easy" as const },
+    ];
+    expect(qs.filter((q) => fitsLevel(q, "hard"))).toEqual(qs.slice(0, 2));
+  });
 });
 
 describe("levels on the TV", () => {
