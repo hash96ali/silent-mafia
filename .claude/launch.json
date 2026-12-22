@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "clip-trimmer",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["tsx", "scripts/trim-clips.ts"],
+      "port": 4321
+    }
+  ]
+}
