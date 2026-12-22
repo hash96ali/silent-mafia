@@ -57,6 +57,12 @@ app.prepare().then(async () => {
   const sitePassword = (process.env.SITE_PASSWORD ?? process.env.CHALLENGE_HOST_PASSWORD ?? "").trim() || null;
   const httpServer = createServer((req, res) => {
     void (async () => {
+      // Render's health check: always open, so the site password can't fail a deploy.
+      if (req.url === "/healthz") {
+        res.writeHead(200, { "content-type": "text/plain" });
+        res.end("ok");
+        return;
+      }
       if (await siteGate(req, res, sitePassword, !dev)) return;
       if (media && (await media(req, res))) return;
       await handle(req, res);

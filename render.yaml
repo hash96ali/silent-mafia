@@ -9,7 +9,8 @@ services:
     plan: free
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
-    healthCheckPath: /
+    # Not "/": with the site password set, "/" answers 401 and Render would call the deploy failed.
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
         value: "24"
