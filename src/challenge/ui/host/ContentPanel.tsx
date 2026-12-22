@@ -5,6 +5,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Scissors,
   Search,
   Trash2,
   X,
@@ -28,6 +29,7 @@ import {
   type LogoHit,
 } from "../client";
 import { Btn, Card, ConfirmBtn, field, useErrors } from "../kit";
+import { AudioTrimmer } from "./AudioTrimmer";
 
 const GAMES = Object.keys(GAME_NAMES) as GameId[];
 const empty = (game: GameId, sub: string | null = null): QuestionDraft => ({
@@ -63,6 +65,8 @@ export function ContentPanel({ view }: { view: HostView }) {
   const [letter, setLetter] = useState<string>(ARABIC_LETTERS[0]);
   const [draft, setDraft] = useState<QuestionDraft>(empty("sinJeem"));
   const [uploading, setUploading] = useState(false);
+  /** A commentator clip being trimmed before upload (a picked file, or a saved clip's url). */
+  const [trim, setTrim] = useState<{ source: Blob | string; name: string } | null>(null);
   const { report, toast } = useErrors();
   const football = game === "football";
   const letters = game === "letters";
@@ -78,7 +82,10 @@ export function ContentPanel({ view }: { view: HostView }) {
     const d = { ...draft, game, sub, text: named ? draft.answer : draft.text };
     const res = await call<{ id: string }>("content:save", d);
     report(res);
-    if (res.ok) setDraft({ ...empty(game, sub), level: draft.level });
+    if (res.ok) {
+      setDraft({ ...empty(game, sub), level: draft.level });
+      setTrim(null);
+    }
   }
 
   async function upload(file: File | undefined) {
@@ -380,18 +387,47 @@ export function ContentPanel({ view }: { view: HostView }) {
                 type="file"
                 accept={fbSub === "password" ? "image/*" : "audio/*"}
                 className="text-sm text-neutral-300"
-                onChange={(e) => void upload(e.target.files?.[0])}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  // Commentator clips open in the trimmer first; the cut part is what gets uploaded.
+                  if (fbSub === "commentator") setTrim({ source: f, name: f.name });
+                  else void upload(f);
+                }}
               />
               <span className="text-xs text-neutral-500">
                 {uploading
                   ? "جارٍ الرفع…"
                   : draft.media
                     ? "تم الرفع ✓"
-                    : fbSub === "commentator"
+                    : trim
+                      ? "قص المقطع ثم اضغط «قص واستخدم»"
+                      : fbSub === "commentator"
                       ? "مطلوب"
                       : "اختياري"}
               </span>
             </Labeled>
+          )}
+          {football && fbSub === "commentator" && trim && (
+            <AudioTrimmer
+              key={typeof trim.source === "string" ? trim.source : trim.name}
+              source={trim.source}
+              name={trim.name}
+              onCancel={() => setTrim(null)}
+              onDone={(f) => {
+                setTrim(null);
+                void upload(f);
+              }}
+            />
+          )}
+          {football && fbSub === "commentator" && !trim && draft.media && (
+            <div className="flex flex-wrap items-center gap-2">
+              <audio controls src={`/challenge-media/${draft.media}`} className="h-10 max-w-full" />
+              <Btn onClick={() => setTrim({ source: `/challenge-media/${draft.media}`, name: draft.answer || "المقطع" })}>
+                <Scissors className="size-4" /> قص المقطع
+              </Btn>
+            </div>
           )}
           {!football && !top10 && (
             <Labeled label="تلميح (اختياري)">
