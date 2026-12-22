@@ -43,7 +43,7 @@ function call<T>(s: Socket, ev: string, p?: unknown): Promise<Ack<T>> {
 }
 
 /** A host connection with the bank loaded. Reuses one session per server (kept in the temp folder). */
-async function connect(): Promise<{ s: Socket; bank: Question[] }> {
+async function connect(): Promise<{ s: Socket; bank: Question[]; creds: { code: string; token: string } }> {
   const s = io(`${url}/challenge`, { transports: ["websocket"], timeout: 20_000 });
   let view: HostView | null = null;
   s.on("host:state", (v: HostView) => (view = v));
@@ -70,7 +70,7 @@ async function connect(): Promise<{ s: Socket; bank: Question[] }> {
   }
   for (let i = 0; i < 100 && !view; i++) await new Promise((r) => setTimeout(r, 50));
   if (!view) throw new Error("ما وصلت حالة المقدّم.");
-  return { s, bank: (view as HostView).content };
+  return { s, bank: (view as HostView).content, creds: creds! };
 }
 
 function readProposals(path: string | undefined): Proposal[] {
@@ -96,8 +96,9 @@ async function main() {
     console.error(`${rows.length} سؤال (${url})`);
     return;
   }
+  if (cmd === "clips") return clips();
   if (cmd !== "check" && cmd !== "add") {
-    console.log("الاستخدام: npx tsx scripts/bank.ts list|check|add [ملف] [--online] [--url …] [--game …] [--sub …]");
+    console.log("الاستخدام: npx tsx scripts/bank.ts list|check|add|clips [ملف] [--online] [--url …] [--game …] [--sub …]");
     process.exitCode = 1;
     return;
   }
@@ -134,3 +135,41 @@ main().catch((e: Error) => {
   console.error(e.message);
   process.exit(1);
 });
+
+/**
+ * Uploads the trimmed صوت المعلق clips (scripts/trim-clips.ts writes them to
+ * data/commentator/cut/ with clips.json) and saves one question per clip.
+ * "Name - note" becomes the answer and a note for the host. A clip whose
+ * player and note are already in the bank is skipped.
+ */
+async function clips() {
+  const dir = join(process.cwd(), "data", "commentator", "cut");
+  const meta = JSON.parse(readFileSync(join(dir, "clips.json"), "utf8")) as Record<string, { cut: string; name: string; level: string }>;
+  const { s, bank, creds } = await connect();
+  const have = new Set(bank.filter((q) => q.game === "football" && q.sub === "commentator").map((q) => `${q.answer}|${q.notes}`));
+  let added = 0, skipped = 0, failed = 0;
+  for (const c of Object.values(meta)) {
+    const [name, ...rest] = c.name.split(/\s+-\s+/);
+    const answer = name.trim();
+    const notes = rest.join(" - ").trim();
+    if (!answer) { console.log(`✗ ${c.cut}: بدون اسم لاعب`); failed++; continue; }
+    if (have.has(`${answer}|${notes}`)) { console.log(`· موجود: ${answer}`); skipped++; continue; }
+    const body = readFileSync(join(dir, c.cut));
+    const res = await fetch(`${url}/challenge-media`, {
+      method: "POST",
+      headers: { "content-type": "audio/wav", "x-challenge-code": creds.code, "x-challenge-token": creds.token },
+      body,
+    });
+    const up = (await res.json()) as { id?: string; error?: string };
+    if (!res.ok || !up.id) { console.log(`✗ ${answer}: ${up.error ?? res.status}`); failed++; continue; }
+    const level = ["easy", "medium", "hard", "insane"].includes(c.level) ? c.level : null;
+    const saved = await call<{ id: string }>(s, "content:save", { game: "football", sub: "commentator", text: answer, answer, hint: "", notes, items: [], media: up.id, itemMedia: [], level });
+    if (!saved.ok) { console.log(`✗ ${answer}: ${saved.error}`); failed++; continue; }
+    console.log(`✓ ${answer}${notes ? ` (${notes})` : ""} · ${(body.length / 1024 / 1024).toFixed(1)} MB`);
+    have.add(`${answer}|${notes}`);
+    added++;
+  }
+  s.close();
+  console.log(`انضاف ${added}، موجود من قبل ${skipped}، فشل ${failed} (${url})`);
+  if (failed) process.exitCode = 1;
+}
