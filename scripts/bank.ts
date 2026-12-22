@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { io, type Socket } from "socket.io-client";
 import { checkAll, toDraft, type Proposal } from "../src/challenge/shared/bankImport";
+import { GATE_COOKIE, gateToken } from "../src/server/siteGate";
 import type { HostView, Question } from "../src/challenge/shared/types";
 
 const ONLINE = "https://silent-mafia.onrender.com";
@@ -146,6 +147,7 @@ async function clips() {
   const dir = join(process.cwd(), "data", "commentator", "cut");
   const meta = JSON.parse(readFileSync(join(dir, "clips.json"), "utf8")) as Record<string, { cut: string; name: string; level: string }>;
   const { s, bank, creds } = await connect();
+  const gatePass = (process.env.SITE_PASSWORD ?? process.env.CHALLENGE_HOST_PASSWORD ?? "").trim();
   const have = new Set(bank.filter((q) => q.game === "football" && q.sub === "commentator").map((q) => `${q.answer}|${q.notes}`));
   let added = 0, skipped = 0, failed = 0;
   for (const c of Object.values(meta)) {
@@ -157,10 +159,16 @@ async function clips() {
     const body = readFileSync(join(dir, c.cut));
     const res = await fetch(`${url}/challenge-media`, {
       method: "POST",
-      headers: { "content-type": "audio/wav", "x-challenge-code": creds.code, "x-challenge-token": creds.token },
+      headers: {
+        "content-type": "audio/wav",
+        "x-challenge-code": creds.code,
+        "x-challenge-token": creds.token,
+        // The site password guards uploads too; the browser has this cookie after logging in.
+        ...(gatePass ? { cookie: `${GATE_COOKIE}=${gateToken(gatePass)}` } : {}),
+      },
       body,
     });
-    const up = (await res.json()) as { id?: string; error?: string };
+    const up = (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as { id?: string; error?: string };
     if (!res.ok || !up.id) { console.log(`✗ ${answer}: ${up.error ?? res.status}`); failed++; continue; }
     const level = ["easy", "medium", "hard", "insane"].includes(c.level) ? c.level : null;
     const saved = await call<{ id: string }>(s, "content:save", { game: "football", sub: "commentator", text: answer, answer, hint: "", notes, items: [], media: up.id, itemMedia: [], level });
