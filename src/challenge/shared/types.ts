@@ -52,6 +52,8 @@ export type Question = {
   /** Missing on questions not given a level yet: those are drawn at every level. */
   level?: Level;
   createdAt: number;
+  /** When a match last put it on the table (missing: never played). Draws prefer the ones played longest ago. */
+  playedAt?: number;
 };
 
 export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[]; level?: Level | null };

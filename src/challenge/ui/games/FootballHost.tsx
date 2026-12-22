@@ -39,6 +39,7 @@ import type {
 import { SUB_IDS, SUB_NAMES } from "../../features/football/types";
 import { subBrief } from "../../features/football/rules";
 import { isRunning } from "../../shared/timer";
+import { freshFirst } from "../../shared/played";
 import {
   fitsLevel,
   MIXED_LEVEL_SUBS,
@@ -894,8 +895,8 @@ function BankDraw({
       </p>
     );
   const draw = () => {
-    const from = fresh.length ? fresh : pool;
-    onPick(from[Math.floor(Math.random() * from.length)]);
+    // Not drawn this match, and of those the ones no match has played (or played longest ago).
+    onPick(freshFirst(fresh.length ? fresh : pool)[0]);
   };
   return (
     <div className="flex flex-col gap-2">
@@ -1170,6 +1171,7 @@ function Habd({ view, s, go }: Ctx) {
     (q) =>
       q.game === "football" &&
       q.sub === "habd" &&
+      fitsLevel(q, s.level) &&
       Number.isFinite(Number(q.answer)) &&
       q.answer.trim() !== "" &&
       !(h.used ?? []).includes(q.id),
@@ -1177,7 +1179,7 @@ function Habd({ view, s, go }: Ctx) {
   const nextQ = fresh.length ? fresh[0] : null;
   const pull = () => {
     if (!fresh.length) return;
-    const nextQ = fresh[Math.floor(Math.random() * fresh.length)];
+    const nextQ = freshFirst(fresh)[0];
     go(sub("habd", { type: "load", question: { id: nextQ.id, text: nextQ.text, answer: Number(nextQ.answer), notes: nextQ.notes } }));
     go(sub("habd", { type: "show-question" }));
   };
@@ -1370,12 +1372,15 @@ function Habd({ view, s, go }: Ctx) {
 function Acting({ view, s, go, offset }: Ctx) {
   const a = s.subs.acting;
   const team = actingTeam(a.turn);
-  const bank = view.content
-    .filter((q) => q.game === "football" && q.sub === "acting")
-    .map((q) => q.answer || q.text);
+  const bank = view.content.filter(
+    (q) => q.game === "football" && q.sub === "acting" && fitsLevel(q, s.level),
+  );
   const fill = () => {
-    // Ten names from the bank, in a random order, so the numbers don't give anything away.
-    const pick = [...bank].sort(() => Math.random() - 0.5).slice(0, 10);
+    // Ten names no match has played yet (or played longest ago), in a random order, so the numbers don't give anything away.
+    const pick = freshFirst(bank)
+      .slice(0, 10)
+      .map((q) => q.answer || q.text)
+      .sort(() => Math.random() - 0.5);
     go(
       sub("acting", {
         type: "set-list",
@@ -1995,7 +2000,8 @@ function Bank({ view, s, go, offset }: Ctx) {
       q.game === "football" && q.sub === "bank" && !b.usedIds.includes(q.id),
   );
   // A shuffled order that stays put between screens, so "the next question" doesn't change under the host.
-  unused.sort((x, y) => mix(x.id) - mix(y.id));
+  // Ones no match has played come first, then the ones played longest ago.
+  unused.sort((x, y) => (x.playedAt ?? 0) - (y.playedAt ?? 0) || mix(x.id) - mix(y.id));
   const nextQ = unused[0]
     ? { id: unused[0].id, text: unused[0].text, answer: unused[0].answer }
     : undefined;
