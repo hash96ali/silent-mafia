@@ -579,31 +579,33 @@ function SubStage({ view, cur, now, offset }: { view: PublicView; cur: FootballS
       );
     }
     case "career": {
-      const n = Math.max(cur.stageCount, 1);
-      const big = n <= 6;
+      // Only the clubs already said show, centred, so the room gets no hint of how many are left.
+      const shown = cur.stages.length;
+      const size = shown <= 6 ? "big" : shown <= 10 ? "mid" : "small";
+      const box = { big: "size-[8vw]", mid: "size-[6.5vw]", small: "size-[5vw]" }[size];
+      const width = { big: "12vw", mid: "10vw", small: "8vw" }[size];
       return (
         <>
           <div className="flex max-w-[92vw] flex-wrap items-stretch justify-center gap-[0.8vw]">
-            {Array.from({ length: n }, (_, i) => {
-              const st = cur.stages[i];
+            {cur.stages.map((st, i) => {
               const logo = cur.logos[i];
+              const latest = i === shown - 1 && cur.stage !== "over";
               return (
                 <div key={i} className="flex items-center gap-[0.8vw]">
-                  {i > 0 && <span className={`text-[2vw] font-black ${st ? "text-[#5b8cff]" : "text-white/15"}`}>←</span>}
+                  {i > 0 && <span className="text-[2vw] font-black text-[#5b8cff]">←</span>}
                   <div
-                    key={st ? "on" : "off"}
-                    className={`flex flex-col items-center justify-center gap-[1vh] rounded-[0.6vw] px-[1vw] py-[1.6vh] ${st ? (i === cur.stages.length - 1 && cur.stage !== "over" ? "fb-zoom" : "tv-pop") : ""}`}
-                    style={{ width: big ? "12vw" : "9vw", background: st ? "linear-gradient(180deg, #13296b, #0b1a44)" : "#081433", borderTop: `0.5vh solid ${st ? ROYAL : "#14254f"}`, boxShadow: st ? (i === cur.stages.length - 1 && cur.stage !== "over" ? `0 0 50px ${ROYAL}aa, inset 0 0 0 0.3vh ${ROYAL}` : `0 20px 40px -20px ${ROYAL}`) : "none" }}
+                    className={`flex flex-col items-center justify-center gap-[1vh] rounded-[0.6vw] px-[1vw] py-[1.6vh] ${latest ? "fb-zoom" : ""}`}
+                    style={{ width, background: "linear-gradient(180deg, #13296b, #0b1a44)", borderTop: `0.5vh solid ${ROYAL}`, boxShadow: latest ? `0 0 50px ${ROYAL}aa, inset 0 0 0 0.3vh ${ROYAL}` : `0 20px 40px -20px ${ROYAL}` }}
                   >
-                    <div className={`flex items-center justify-center rounded-[0.5vw] ${big ? "size-[8vw]" : "size-[6vw]"} ${st ? "bg-white" : "bg-white/5"}`}>
-                      {st && logo ? (
+                    <div className={`flex items-center justify-center rounded-[0.5vw] bg-white ${box}`}>
+                      {logo ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={`/challenge-media/${logo}`} alt="" className="size-full object-contain p-[0.6vw]" />
                       ) : (
-                        <span className={`font-black ${big ? "text-[4vw]" : "text-[3vw]"} ${st ? "text-[#0a1840]" : "text-white/20"}`}>{st ? i + 1 : "؟"}</span>
+                        <span className={`font-black text-[#0a1840] ${size === "small" ? "text-[2.6vw]" : "text-[4vw]"}`}>{i + 1}</span>
                       )}
                     </div>
-                    <span className={`text-center leading-tight font-black ${big ? "text-[1.4vw]" : "text-[1.1vw]"} ${st ? "text-white" : "text-white/20"}`}>{st ?? `المحطة ${i + 1}`}</span>
+                    <span className={`text-center leading-tight font-black text-white ${size === "big" ? "text-[1.4vw]" : "text-[1.1vw]"}`}>{st}</span>
                   </div>
                 </div>
               );
