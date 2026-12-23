@@ -8,6 +8,8 @@ import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { Btn, Card, ConfirmBtn, TeamDot, field, fmtTime, secondsLeft } from "../kit";
+import { freshFirst } from "../../shared/played";
+import { RepeatNotice } from "../RepeatNotice";
 
 type Run = (a: SessionAction) => Promise<void>;
 type Go = (a: PossessionAction) => void;
@@ -249,6 +251,7 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
       {s.question && (
         <Card title={`السؤال ${s.round} (خاص بالمقدّم)`} aside={<span className="text-xs text-neutral-400">{s.questionShown ? "ظاهر على الشاشة" : "مخفي عن الشاشة"}</span>}>
           <p className="text-xl font-bold text-white">{s.question.text}</p>
+          <RepeatNotice content={view.content} ids={[s.question.id]} />
           <p className="mt-2 text-lg text-emerald-300">الإجابة: {s.question.answer || "—"}</p>
           {s.question.notes && <p className="mt-1 text-sm text-neutral-400">ملاحظة: {s.question.notes}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -374,7 +377,7 @@ function drawAction(view: HostView, s: PossessionState): PossessionAction | null
   const bank = view.content.filter((q) => q.game === "possession");
   const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
   const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
-  const q = from[Math.floor(Math.random() * from.length)];
+  const q = freshFirst(from)[0];
   return q ? ({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } }) : null;
 }
 

@@ -54,6 +54,8 @@ export type Question = {
   createdAt: number;
   /** When a match last put it on the table (missing: never played). Draws prefer the ones played longest ago. */
   playedAt?: number;
+  /** How many matches have put it on the table (missing on old ones: 1 if `playedAt` is set). */
+  playCount?: number;
 };
 
 export type QuestionDraft = Pick<Question, "game" | "sub" | "text" | "answer" | "hint" | "notes"> & { id?: string; items?: string[]; media?: string | null; itemMedia?: (string | null)[]; level?: Level | null };

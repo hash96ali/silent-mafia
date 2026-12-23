@@ -8,6 +8,8 @@ import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { Btn, Card, ConfirmBtn, field, fmtTime, secondsLeft } from "../kit";
+import { freshFirst } from "../../shared/played";
+import { RepeatNotice } from "../RepeatNotice";
 
 type Run = (a: SessionAction) => Promise<void>;
 type Go = (a: Top10Action) => void;
@@ -184,6 +186,7 @@ function Play_({ view, s, go }: { view: HostView; s: Top10State; go: Go }) {
           aside={<span className="text-xs text-neutral-400">{s.stage === "ready" ? "مخفي عن الشاشة" : "ظاهر على الشاشة"}</span>}
         >
           <p className="text-xl font-bold text-white">{s.question.text}</p>
+          <RepeatNotice content={view.content} ids={[s.question.id]} />
           {s.question.notes && <p className="mt-1 text-sm text-neutral-400">ملاحظة: {s.question.notes}</p>}
 
           {s.stage === "ready" && (
@@ -271,7 +274,7 @@ function drawAction(view: HostView, s: Top10State): Top10Action | null {
   const bank = view.content.filter((q) => q.game === "top10" && (q.items?.length ?? 0) === TOP10_SIZE);
   const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
   const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
-  const q = from[Math.floor(Math.random() * from.length)];
+  const q = freshFirst(from)[0];
   return q ? ({ type: "load", question: { id: q.id, text: q.text, answers: q.items ?? [], notes: q.notes } }) : null;
 }
 

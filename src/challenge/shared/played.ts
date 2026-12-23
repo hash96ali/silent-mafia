@@ -1,5 +1,5 @@
 import type { FootballState } from "../features/football/types";
-import type { Question } from "./types";
+import type { GameStates, Question } from "./types";
 
 /**
  * Questions remember when they were last played, so a later match draws ones
@@ -29,4 +29,25 @@ export function freshFirst<T extends { playedAt?: number }>(list: T[], rng: () =
     .map((q) => ({ q, r: rng() }))
     .sort((x, y) => (x.q.playedAt ?? 0) - (y.q.playedAt ?? 0) || x.r - y.r)
     .map((x) => x.q);
+}
+
+/** Ids of every bank question any game of a session has put on the table so far. */
+export function playedIds(games: Partial<GameStates> | undefined, content: Question[]): Set<string> {
+  const ids = footballPlayedIds(games?.football, content);
+  for (const g of [games?.letters, games?.top10, games?.possession, games?.sinJeem]) {
+    if (!g) continue;
+    for (const id of g.usedQuestionIds ?? []) ids.add(id);
+    if (g.question?.id) ids.add(g.question.id);
+  }
+  return ids;
+}
+
+/** Matches that have played it (old questions stamped before counting began count once). */
+export function playCount(q: Pick<Question, "playedAt" | "playCount">): number {
+  return q.playCount ?? (q.playedAt ? 1 : 0);
+}
+
+/** Played in an earlier match too, not only this one. */
+export function isRepeat(q: Pick<Question, "playedAt" | "playCount">): boolean {
+  return playCount(q) >= 2;
 }

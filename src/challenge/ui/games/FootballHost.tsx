@@ -39,7 +39,8 @@ import type {
 import { SUB_IDS, SUB_NAMES } from "../../features/football/types";
 import { subBrief } from "../../features/football/rules";
 import { isRunning } from "../../shared/timer";
-import { freshFirst } from "../../shared/played";
+import { footballPlayedIds, freshFirst } from "../../shared/played";
+import { newestPlayed, RepeatNotice } from "../RepeatNotice";
 import {
   fitsLevel,
   MIXED_LEVEL_SUBS,
@@ -184,6 +185,9 @@ export function FootballHost({
             )}
           </div>
         </div>
+        {live && (
+          <RepeatNotice content={view.content} ids={newestPlayed(view.content, footballPlayedIds(s, view.content))} />
+        )}
       </header>
 
       {s.status === "setup" ? (

@@ -6,7 +6,7 @@ import { initTop10 } from "../features/top10/logic";
 import { LEVELS, type ChallengeSession, type GameId, type Question, type QuestionDraft } from "../shared/types";
 import type { Persistence } from "./persistence";
 import { newId } from "./session";
-import { footballPlayedIds } from "../shared/played";
+import { playCount, playedIds } from "../shared/played";
 
 /**
  * Challenge sessions and the question bank live in memory. Every change is
@@ -92,11 +92,11 @@ export async function openStore(persistence: Persistence, log: (msg: string) => 
     has: (code: string) => sessions.has(code.toUpperCase()),
     put(s: ChallengeSession): void {
       // Questions this change put on the table are stamped as played, so later matches draw others first.
-      const before = footballPlayedIds(sessions.get(s.code)?.games.football, content);
-      const fresh = [...footballPlayedIds(s.games.football, content)].filter((id) => !before.has(id));
+      const before = playedIds(sessions.get(s.code)?.games, content);
+      const fresh = [...playedIds(s.games, content)].filter((id) => !before.has(id));
       if (fresh.length) {
         const at = Date.now();
-        content = content.map((q) => (fresh.includes(q.id) ? { ...q, playedAt: at } : q));
+        content = content.map((q) => (fresh.includes(q.id) ? { ...q, playedAt: at, playCount: playCount(q) + 1 } : q));
         contentDirty = true;
       }
       sessions.set(s.code, s);

@@ -7,6 +7,7 @@ import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { Btn, Card, ConfirmBtn, TeamDot, field, fmtTime, secondsLeft } from "../kit";
+import { RepeatNotice } from "../RepeatNotice";
 
 type Run = (a: SessionAction) => Promise<void>;
 
@@ -161,6 +162,7 @@ function Round({ view, s, go }: { view: HostView; s: SinJeemState; go: (a: SinJe
       {s.question && (
         <Card title="السؤال (خاص بالمقدّم)" aside={<span className="text-xs text-neutral-400">{s.questionShown ? "ظاهر على الشاشة" : "مخفي عن الشاشة"}</span>}>
           <p className="text-xl font-bold text-white">{s.question.text}</p>
+          <RepeatNotice content={view.content} ids={[s.question.id]} />
           <p className="mt-2 text-lg text-emerald-300">الإجابة: {s.question.answer || "—"}</p>
           {s.question.notes && <p className="mt-1 text-sm text-neutral-400">ملاحظة: {s.question.notes}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -236,7 +238,7 @@ function QuestionPicker({ view, s, go }: { view: HostView; s: SinJeemState; go: 
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState("");
   const usedIds = new Set(s.usedQuestionIds ?? []);
-  const bank = view.content.filter((q) => q.game === "sinJeem");
+  const bank = view.content.filter((q) => q.game === "sinJeem").sort((a, b) => (a.playedAt ?? 0) - (b.playedAt ?? 0));
   return (
     <Card title={s.question ? "غيّر السؤال" : `اختر سؤال الجولة ${s.round}`}>
       {bank.length > 0 && (
@@ -250,6 +252,7 @@ function QuestionPicker({ view, s, go }: { view: HostView; s: SinJeemState; go: 
               >
                 <span className="text-white">{q.text}</span>
                 {usedIds.has(q.id) && <span className="ms-2 text-xs text-neutral-500">(استُخدم)</span>}
+                {!usedIds.has(q.id) && q.playedAt && <span className="ms-2 text-xs text-amber-400/80">(انلعب في مباراة قبل)</span>}
               </button>
             </li>
           ))}
