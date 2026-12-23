@@ -24,7 +24,7 @@ type Tab = "games" | "teams" | "content";
 const GAME_LIST: { id: GameId; built: boolean; blurb: string }[] = [
   { id: "football", built: true, blurb: "٨ فئات، لاعبان لكل فريق" },
   { id: "letters", built: true, blurb: "لوحة الحروف والمسار" },
-  { id: "sinJeem", built: true, blurb: "أسئلة عامة وأزرار سرعة" },
+  { id: "sinJeem", built: false, blurb: "أسئلة عامة وأزرار سرعة" },
   { id: "top10", built: true, blurb: "عشر إجابات مرتبة" },
   { id: "possession", built: true, blurb: "٣ لاعبين لكل فريق وأعلام على الأبراج" },
 ];
@@ -103,7 +103,8 @@ function HostSession({ creds, onLeave }: { creds: HostCreds; onLeave: () => void
     if (restored || !view) return;
     setRestored(true);
     const asked = new URLSearchParams(window.location.search).get("game");
-    const pick = asked && asked in view.games ? (asked as BuiltGameId) : shown;
+    const open_ = (id: string | null) => !!id && id in view.games && !!GAME_LIST.find((g) => g.id === id)?.built;
+    const pick = open_(asked) ? (asked as BuiltGameId) : open_(shown) ? shown : null;
     if (pick) {
       setOpen(pick);
       // Opening a game puts it on the TV too.

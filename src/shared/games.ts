@@ -56,7 +56,7 @@ export const GAMES: GameEntry[] = [
     tagline: "أسئلة وسرعة",
     description: "سؤال على الشاشة وزر في كل جوال. أسرع فريق يجاوب، والغلط يعطي الفرصة للخصم.",
     players: "فريقان",
-    href: "/host?game=sinJeem",
+    href: null, // locked for now: «قريبًا» on the home page, the host and the TV
     glow: "251 191 36",
     icon: "sinJeem",
   },

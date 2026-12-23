@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, WifiOff } from "lucide-react";
+import { Check, Lock, WifiOff } from "lucide-react";
 import { ICONS, THEMES } from "@/components/menu/Menu";
 import { GAMES } from "@/shared/games";
 
@@ -127,16 +127,27 @@ function Waiting({ view }: { view: PublicView }) {
           const status = view.statuses?.[g.id as BuiltGameId];
           const done = status === "finished";
           const live = status === "playing" || status === "paused";
+          const soon = g.href === null;
           return (
             <li
               key={g.id}
               className="tv-rise relative flex w-[28vw] items-center gap-[1.6vw] rounded-[2vw] px-[2vw] py-[3vh] text-start"
               style={{
                 animationDelay: `${0.15 + i * 0.07}s`,
-                ...(done ? theme.cardSoon : theme.card(g.glow)),
+                ...(done || soon ? theme.cardSoon : theme.card(g.glow)),
+                ...(soon ? { opacity: 0.55 } : {}),
               }}
             >
-              {(done || live) && (
+              {soon && (
+                <span
+                  className="absolute top-[1.2vw] left-[1.2vw] flex items-center gap-[0.4vw] rounded-full px-[0.8vw] py-[0.2vw] text-[1vw] font-bold"
+                  style={{ background: "rgb(255 255 255 / 0.12)", color: theme.muted }}
+                >
+                  <Lock className="size-[1.1vw]" />
+                  قريبًا
+                </span>
+              )}
+              {!soon && (done || live) && (
                 <span
                   className="absolute top-[1.2vw] left-[1.2vw] flex items-center gap-[0.4vw] rounded-full px-[0.8vw] py-[0.2vw] text-[1vw] font-bold"
                   style={{
@@ -150,12 +161,12 @@ function Waiting({ view }: { view: PublicView }) {
               )}
               <span
                 className="flex size-[6vw] shrink-0 items-center justify-center rounded-[1.4vw]"
-                style={theme.iconBox(g.glow)}
+                style={soon ? { background: "rgb(255 255 255 / 0.06)", color: theme.muted } : theme.iconBox(g.glow)}
               >
                 <Icon className="size-[3.4vw]" />
               </span>
               <span className="flex min-w-0 flex-col">
-                <span className="text-[2.4vw] leading-tight font-black text-white">
+                <span className={`text-[2.4vw] leading-tight font-black ${soon ? "text-white/50" : "text-white"}`}>
                   {g.name}
                 </span>
                 {g.tvCaption && (
