@@ -98,8 +98,9 @@ async function main() {
     return;
   }
   if (cmd === "clips") return clips();
+  if (cmd === "logos") return logos();
   if (cmd !== "check" && cmd !== "add") {
-    console.log("الاستخدام: npx tsx scripts/bank.ts list|check|add|clips [ملف] [--online] [--url …] [--game …] [--sub …]");
+    console.log("الاستخدام: npx tsx scripts/bank.ts list|check|add|clips|logos [ملف] [--online] [--url …] [--game …] [--sub …]");
     process.exitCode = 1;
     return;
   }
@@ -179,5 +180,62 @@ async function clips() {
   }
   s.close();
   console.log(`انضاف ${added}، موجود من قبل ${skipped}، فشل ${failed} (${url})`);
+  if (failed) process.exitCode = 1;
+}
+
+/**
+ * Puts club logos on the مسيرة لاعب questions. data/logos/map.json (written by the
+ * logo fetcher) gives each club's image file in data/logos/. Each logo is uploaded
+ * once, then every career question gets the logo of each of its stages (a «(إعارة)»
+ * stage takes its club's logo). Logos a question already has are kept.
+ */
+async function logos() {
+  const dir = join(process.cwd(), "data", "logos");
+  const map = JSON.parse(readFileSync(join(dir, "map.json"), "utf8")) as Record<string, { file?: string }>;
+  const { s, bank, creds } = await connect();
+  const gatePass = (process.env.SITE_PASSWORD ?? process.env.CHALLENGE_HOST_PASSWORD ?? "").trim();
+  const club = (stage: string) => stage.replace(/\s*\((إعارة|اعارة)\)\s*/g, "").trim();
+  const uploaded = new Map<string, string | null>();
+  const mediaFor = async (name: string): Promise<string | null> => {
+    if (uploaded.has(name)) return uploaded.get(name)!;
+    const file = map[name]?.file;
+    let id: string | null = null;
+    if (file) {
+      const type = file.endsWith(".jpg") ? "image/jpeg" : file.endsWith(".gif") ? "image/gif" : file.endsWith(".webp") ? "image/webp" : "image/png";
+      const res = await fetch(`${url}/challenge-media`, {
+        method: "POST",
+        headers: {
+          "content-type": type,
+          "x-challenge-code": creds.code,
+          "x-challenge-token": creds.token,
+          ...(gatePass ? { cookie: `${GATE_COOKIE}=${gateToken(gatePass)}` } : {}),
+        },
+        body: readFileSync(join(dir, file)),
+      });
+      const up = (await res.json().catch(() => ({ error: `HTTP ${res.status}` }))) as { id?: string; error?: string };
+      if (res.ok && up.id) id = up.id;
+      else console.log(`✗ شعار ${name}: ${up.error ?? res.status}`);
+    }
+    uploaded.set(name, id);
+    return id;
+  };
+  let updated = 0, failed = 0, missing = 0;
+  for (const q of bank.filter((x) => x.game === "football" && x.sub === "career")) {
+    const items = q.items ?? [];
+    const old = q.itemMedia ?? [];
+    const next: (string | null)[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const m = old[i] ?? (await mediaFor(club(items[i])));
+      if (!m) missing++;
+      next.push(m);
+    }
+    if (next.every((m, i) => m === (old[i] ?? null))) continue;
+    const saved = await call(s, "content:save", { id: q.id, game: q.game, sub: q.sub, text: q.text, answer: q.answer, hint: q.hint ?? "", notes: q.notes ?? "", items, media: q.media ?? null, itemMedia: next, level: q.level ?? null });
+    if (!saved.ok) { console.log(`✗ ${q.answer}: ${saved.error}`); failed++; continue; }
+    console.log(`✓ ${q.answer}: ${next.filter(Boolean).length}/${items.length} شعار`);
+    updated++;
+  }
+  s.close();
+  console.log(`تحدّث ${updated} لاعب، شعارات مرفوعة ${[...uploaded.values()].filter(Boolean).length}، محطات بدون شعار ${missing}، فشل ${failed} (${url})`);
   if (failed) process.exitCode = 1;
 }
