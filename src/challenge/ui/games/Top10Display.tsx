@@ -6,6 +6,7 @@ import type { Top10Public } from "../../features/top10/types";
 import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
+import { useAnswerSound, useCountdownBeeps } from "../sound";
 
 const GREEN = "#34d399";
 /** The title: a emerald-to-lime neon sweep. */
@@ -16,6 +17,8 @@ const glass = (rim: string) => ({ background: "rgb(3 16 10 / 0.85)", border: `0.
 /** توب 10 on the TV: a lit answer board in the middle, two columns of 3D bars (1–5 and 6–10). */
 export function Top10Display({ view, state: s, offset }: { view: PublicView; state: Top10Public; offset: number }) {
   const now = useNow(s.timer.startedAt !== null || s.lastJudgement !== null, offset);
+  useCountdownBeeps(s.timer, now);
+  useAnswerSound(s.lastJudgement?.at, s.lastJudgement?.timeout ? null : s.lastJudgement?.correct);
   const miss = s.lastJudgement && !s.lastJudgement.correct && now - s.lastJudgement.at < 1400 ? s.lastJudgement : null;
   /** The bar just found gets the reveal animation. */
   const fresh = s.lastJudgement?.correct && now - s.lastJudgement.at < 1500 ? s.lastJudgement.rank : null;

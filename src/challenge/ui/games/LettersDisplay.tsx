@@ -9,6 +9,7 @@ import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
 import { BOARD_H, BOARD_W, HexBoard, NEON } from "./lettersBoard";
+import { useAnswerSound, useCountdownBeeps } from "../sound";
 
 /** The title and highlights: a fuchsia-to-sky neon sweep. */
 const NEON_SWEEP = "linear-gradient(90deg, #f0abfc, #a855f7, #38bdf8, #a855f7, #f0abfc)";
@@ -19,6 +20,8 @@ const glass = (rim: string) => ({ background: "rgb(16 10 30 / 0.85)", border: `0
 /** حروف on the TV: a neon game-show stage, the honeycomb in the middle and the question beside it. */
 export function LettersDisplay({ view, state: s, offset }: { view: PublicView; state: LettersPublic; offset: number }) {
   const now = useNow(s.timer.startedAt !== null || s.lastJudgement !== null, offset);
+  useCountdownBeeps(s.timer, now);
+  useAnswerSound(s.lastJudgement?.at, s.lastJudgement?.correct);
   const flash = s.lastJudgement && now - s.lastJudgement.at < 1600 ? s.lastJudgement : null;
   const showTimer = s.timer.startedAt !== null || (s.timer.remainingMs > 0 && s.timer.remainingMs < s.timer.durationMs);
   const side = s.stage !== "pick";

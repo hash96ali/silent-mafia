@@ -158,12 +158,14 @@ function Waiting({ view }: { view: PublicView }) {
                 <span className="text-[2.4vw] leading-tight font-black text-white">
                   {g.name}
                 </span>
-                <span
-                  className="text-[1.2vw] font-bold"
-                  style={{ color: `rgb(${g.glow})` }}
-                >
-                  {g.tagline}
-                </span>
+                {g.tvCaption && (
+                  <span
+                    className="text-[1.2vw] font-bold"
+                    style={{ color: `rgb(${g.glow})` }}
+                  >
+                    {g.tvCaption}
+                  </span>
+                )}
               </span>
             </li>
           );

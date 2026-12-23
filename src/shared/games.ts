@@ -11,8 +11,10 @@ export type GameEntry = {
   description: string;
   players: string;
   href: string | null;
-  /** Neon colour of the card, as "r g b". */
+  /** Neon colour of the card, as "r g b": the game's own theme colour. */
   glow: string;
+  /** The one line under the name on the TV's games menu (none: just the name). */
+  tvCaption?: string;
   icon: GameIcon;
 };
 
@@ -34,7 +36,8 @@ export const GAMES: GameEntry[] = [
     description: "الهبد، بدون كلام، كلمة السر، المزاد، صوت معلق، بنك، من اللاعب، مسيرة لاعب.",
     players: "فريقان · لاعبان لكل فريق",
     href: "/host?game=football",
-    glow: "34 197 94",
+    glow: "91 140 255", // royal blue, like the 90+ screens
+    tvCaption: "٨ فئات",
     icon: "football",
   },
   {
@@ -75,6 +78,7 @@ export const GAMES: GameEntry[] = [
     players: "فريقان · ٣ لاعبين لكل فريق",
     href: "/host?game=possession",
     glow: "230 207 159",
+    tvCaption: "٣ لاعبين في الفريق",
     icon: "possession",
   },
 ];

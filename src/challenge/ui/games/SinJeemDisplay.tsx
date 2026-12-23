@@ -5,10 +5,13 @@ import type { SinJeemPublic } from "../../features/sin-jeem/types";
 import type { PublicView, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
+import { useAnswerSound, useCountdownBeeps } from "../sound";
 
 /** سين جيم on the TV. */
 export function SinJeemDisplay({ view, state: s, offset }: { view: PublicView; state: SinJeemPublic; offset: number }) {
   const now = useNow(s.timer.startedAt !== null || s.lastJudgement !== null, offset);
+  useCountdownBeeps(s.timer, now);
+  useAnswerSound(s.lastJudgement?.at, s.lastJudgement?.correct);
   const showTimer = s.timer.startedAt !== null || (s.timer.remainingMs > 0 && s.timer.remainingMs < s.timer.durationMs);
   const flash = s.lastJudgement && now - s.lastJudgement.at < 1600 ? s.lastJudgement : null;
 

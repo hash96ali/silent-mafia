@@ -10,12 +10,23 @@ import { fmtTime, secondsLeft } from "../kit";
 import { BANK_QUESTIONS } from "../../features/football/logic";
 import { subBrief } from "../../features/football/rules";
 import { ROYAL, SUB_THEME } from "./footballTheme";
+import { useAnswerSound, useCountdownBeeps } from "../sound";
 
 const TEAMS: TeamIndex[] = [0, 1];
 
 /** 90+ (football quiz) on the TV. Everything here comes from the public view, so it holds no secrets. */
 export function FootballDisplay({ view, state: s, offset }: { view: PublicView; state: FootballPublic; offset: number }) {
   const now = useNow(true, offset, 250);
+  const live = s.current;
+  useCountdownBeeps(live && "timer" in live ? live.timer : null, now);
+  // A round that gave points: the right-answer chime.
+  useAnswerSound(s.lastAward?.at, s.lastAward && s.lastAward.award[0] + s.lastAward.award[1] > 0 ? true : null);
+  // بنك: each question answered moves the balance (up when right, back to 0 when wrong).
+  const bank = live?.id === "bank" ? live : null;
+  useAnswerSound(bank ? `${bank.turn}-${bank.asked}` : null, bank && bank.asked > 0 ? bank.balance > 0 : null);
+  // من اللاعب: a team that answers wrong gets locked out of the next clue.
+  const who = live?.id === "who" ? live : null;
+  useAnswerSound(who ? `${who.round}-${who.clues.length}-${who.wrong.join()}` : null, who && (who.wrong[0] || who.wrong[1]) ? false : null);
   const flash = s.lastAward && now - s.lastAward.at < 1800 ? s.lastAward : null;
   if (s.status === "finished") return <Victory view={view} s={s} />;
   const cur = s.current;

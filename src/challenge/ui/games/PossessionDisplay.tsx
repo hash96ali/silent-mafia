@@ -8,6 +8,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { useNow } from "../client";
 import { fmtTime, secondsLeft } from "../kit";
+import { useAnswerSound, useCountdownBeeps } from "../sound";
 
 /** The game's own colour: pale sandstorm. Flags fly in each team's colour. */
 const SAND = "#e6cf9f";
@@ -19,6 +20,8 @@ type Slot = PossessionPublic["lineup"][number][number];
 /** الاستحواذ on the TV: each team's towers face each other; a flag in the team's colour flies on every tower its player has captured. */
 export function PossessionDisplay({ view, state: s, offset }: { view: PublicView; state: PossessionPublic; offset: number }) {
   const now = useNow(s.timer.startedAt !== null || s.lastJudgement !== null || s.lastClaim !== null, offset);
+  useCountdownBeeps(s.timer, now);
+  useAnswerSound(s.lastJudgement?.at, s.lastJudgement?.correct);
   const claim = s.lastClaim && now - s.lastClaim.at < 2200 ? s.lastClaim : null;
   const miss = s.lastJudgement && !s.lastJudgement.correct && now - s.lastJudgement.at < 1500 ? s.lastJudgement : null;
 
