@@ -8,7 +8,7 @@ import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
 import { useNow } from "../client";
 import { Btn, Card, ConfirmBtn, TeamDot, field, fmtTime, secondsLeft } from "../kit";
-import { freshFirst } from "../../shared/played";
+import { mixedDraw } from "../../shared/category";
 import { RepeatNotice } from "../RepeatNotice";
 
 type Run = (a: SessionAction) => Promise<void>;
@@ -371,13 +371,13 @@ function Reward({ view, s, go }: { view: HostView; s: PossessionState; go: Go })
   );
 }
 
-/** A load action for a random bank question not played yet this game (else any but the current one). */
+/** A load action for a random bank question not played yet this game (else any but the current one), on another subject than the last ones. */
 function drawAction(view: HostView, s: PossessionState): PossessionAction | null {
   const usedIds = new Set(s.usedQuestionIds ?? []);
   const bank = view.content.filter((q) => q.game === "possession");
   const fresh = bank.filter((q) => !usedIds.has(q.id) && q.id !== s.question?.id);
   const from = fresh.length ? fresh : bank.filter((q) => q.id !== s.question?.id);
-  const q = freshFirst(from)[0];
+  const q = mixedDraw(from, bank);
   return q ? ({ type: "load", question: { id: q.id, text: q.text, answer: q.answer, notes: q.notes } }) : null;
 }
 

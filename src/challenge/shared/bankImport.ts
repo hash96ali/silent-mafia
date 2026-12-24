@@ -21,6 +21,8 @@ export type Proposal = {
   /** من اللاعب؟: 5 clues, hardest first. مسيرة لاعب: clubs in order. توب 10: ten answers, rank 1 first. */
   items?: string[];
   hint?: string;
+  /** What it is about (e.g. حيوانات). Named in the host's note, where draws read it to mix subjects. */
+  category?: string;
   /** For the host only. */
   notes?: string;
   /** Other answers the host should accept. Added to the host's note. */
@@ -113,7 +115,9 @@ export function toDraft(p: Proposal): QuestionDraft {
   let answer = str(p.answer);
   if (p.game === "football" && sub === "habd") answer = cleanNumber(answer) ?? answer;
   const accepted = strs(p.accepted).filter(Boolean);
+  const category = str(p.category);
   const notes = [
+    category && (p.game === "top10" || p.game === "possession") && !/الفئة:/.test(str(p.notes)) ? `الفئة: ${category}` : "",
     str(p.notes),
     accepted.length ? (sub === "auction" ? `الإجابات (${accepted.length}): ${accepted.join("، ")}` : `يقبل أيضًا: ${accepted.join("، ")}`) : "",
     str(p.explanation),
