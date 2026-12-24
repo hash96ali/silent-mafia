@@ -21,7 +21,7 @@ const q = { id: null, text: "عاصمة بلجيكا؟", answer: "بروكسل",
 const started = (boards = 2) => run(initLetters(), { type: "configure", lineup: [["a1"], ["b1"]], totalBoards: boards, vertical: 0 }, { type: "start" }, { type: "rules", show: false });
 /** Plays one cell: pick, load, buzz by `team`, judge. */
 const win = (s: LettersState, cell: number, team: 0 | 1) =>
-  run(s, { type: "pick", cell }, { type: "load", question: q }, { type: "open-buzzers" }, { type: "buzz", playerId: team === 0 ? "a1" : "b1" }, { type: "judge", correct: true });
+  run(s, { type: "pick", cell }, { type: "load", question: q }, { type: "buzz", playerId: team === 0 ? "a1" : "b1" }, { type: "judge", correct: true });
 
 describe("حروف board", () => {
   it("deals 25 different letters", () => {
@@ -63,7 +63,7 @@ describe("حروف play", () => {
   it("host picks first, then the team that answers right picks", () => {
     let s = started();
     expect(s.picker).toBeNull();
-    s = run(s, { type: "pick", cell: 0 }, { type: "load", question: q }, { type: "open-buzzers" }, { type: "buzz", playerId: "a1" }, { type: "judge", correct: false });
+    s = run(s, { type: "pick", cell: 0 }, { type: "load", question: q }, { type: "buzz", playerId: "a1" }, { type: "judge", correct: false });
     expect(s.responder).toEqual({ team: 1, playerId: null }); // the chance passes
     s = run(s, { type: "judge", correct: true });
     expect(s.cells[0].owner).toBe(1);
@@ -72,28 +72,31 @@ describe("حروف play", () => {
     expect(reduceLetters(s, { type: "pick", cell: 0 }, ctx).ok).toBe(false); // taken
   });
 
-  it("both wrong keeps the letter in play: buzzers again, or a new question for the same letter", () => {
+  it("both wrong keeps the letter in play: the buzzers open again by themselves, or a new question for the same letter", () => {
     const q2 = { id: "q2", text: "سؤال ثاني", answer: "جواب ثاني", notes: "" };
-    let s = run(started(), { type: "pick", cell: 3 }, { type: "load", question: { ...q, id: "q1" } }, { type: "open-buzzers" }, { type: "buzz", playerId: "b1" }, { type: "judge", correct: false }, { type: "judge", correct: false });
-    expect(s.stage).toBe("ready");
+    let s = run(started(), { type: "pick", cell: 3 }, { type: "load", question: { ...q, id: "q1" } }, { type: "buzz", playerId: "b1" }, { type: "judge", correct: false }, { type: "judge", correct: false });
+    expect(s.stage).toBe("buzzing");
     expect(s.cell).toBe(3);
     expect(s.cells[3].owner).toBeNull();
     // The letter can't change any more.
     expect(reduceLetters(s, { type: "pick", cell: 4 }, ctx).ok).toBe(false);
 
     // Same question again: both teams may buzz.
-    s = run(s, { type: "open-buzzers" });
     expect(s.tried).toEqual([false, false]);
     s = run(s, { type: "buzz", playerId: "a1" }, { type: "judge", correct: false }, { type: "judge", correct: false });
-    expect(s.stage).toBe("ready");
+    expect(s.stage).toBe("buzzing");
 
-    // Or swap the question: it starts hidden, the old one counts as used.
+    // Or swap the question, even if someone already pressed: it starts hidden, the old one counts as used.
+    s = run(s, { type: "buzz", playerId: "b1" });
     s = run(s, { type: "load", question: q2 });
     expect(s.question?.text).toBe("سؤال ثاني");
     expect(s.questionShown).toBe(false);
     expect(s.usedQuestionIds).toContain("q1");
+    expect(s.stage).toBe("buzzing");
+    expect(s.responder).toBeNull();
+    expect(s.lastJudgement).toBeNull();
     expect(JSON.stringify(lettersPublic(s, players))).not.toContain("سؤال ثاني");
-    s = run(s, { type: "open-buzzers" }, { type: "buzz", playerId: "a1" }, { type: "judge", correct: true });
+    s = run(s, { type: "buzz", playerId: "a1" }, { type: "judge", correct: true });
     expect(s.cells[3].owner).toBe(0);
     expect(s.picker).toBe(0);
     s = run(s, { type: "next-cell" });
@@ -101,7 +104,7 @@ describe("حروف play", () => {
     expect(s.locked).toBe(false);
   });
 
-  it("the letter can still be changed before the buzzers open", () => {
+  it("the letter can still be changed before anyone presses", () => {
     let s = run(started(), { type: "pick", cell: 3 }, { type: "load", question: q }, { type: "pick", cell: 4 });
     expect(s.cell).toBe(4);
   });
@@ -123,12 +126,17 @@ describe("حروف play", () => {
     expect(s.scores).toEqual([1, 1]);
   });
 
-  it("buzzers open with the letter; the letter can change until someone presses", () => {
-    let s = run(started(), { type: "pick", cell: 0 }, { type: "load", question: q }, { type: "open-buzzers" });
+  it("a game saved with a loaded question and closed buzzers can still open them", () => {
+    const old: LettersState = { ...run(started(), { type: "pick", cell: 0 }, { type: "load", question: q }), stage: "ready" };
+    expect(run(old, { type: "open-buzzers" }).stage).toBe("buzzing");
+  });
+
+  it("buzzers open with the question; the letter can change until someone presses", () => {
+    let s = run(started(), { type: "pick", cell: 0 }, { type: "load", question: q });
     expect(s.stage).toBe("buzzing");
     s = run(s, { type: "pick", cell: 1 });
     expect(s.cell).toBe(1);
-    s = run(s, { type: "load", question: q }, { type: "open-buzzers" }, { type: "load", question: { ...q, text: "سؤال ثاني" } });
+    s = run(s, { type: "load", question: q }, { type: "load", question: { ...q, text: "سؤال ثاني" } });
     expect(s.stage).toBe("buzzing");
   });
 
@@ -137,7 +145,7 @@ describe("حروف play", () => {
     let tv = JSON.stringify(lettersPublic(s, players));
     expect(tv).not.toContain("بلجيكا");
     expect(tv).not.toContain("بروكسل");
-    s = run(s, { type: "open-buzzers" });
+    s = run(s, { type: "show-question" });
     tv = JSON.stringify(lettersPublic(s, players));
     expect(tv).not.toContain("بلجيكا"); // حروف never shows the question on the TV
     expect(tv).not.toContain("بروكسل");

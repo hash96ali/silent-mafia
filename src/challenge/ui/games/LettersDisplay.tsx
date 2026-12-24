@@ -187,7 +187,7 @@ function StatusSide({ view, s, now, showTimer }: { view: PublicView; s: LettersP
     <div className="flex min-w-0 flex-col items-center gap-[2.6vh] text-center">
       {showTimer && s.stage !== "cell-done" && <Ring sec={secondsLeft(s.timer, now)} total={s.timer.durationMs / 1000} />}
 
-      {s.stage === "ready" && s.tried[0] && s.tried[1] && (
+      {s.stage === "buzzing" && s.lastJudgement?.correct === false && (
         <p className="tv-rise text-[2vw] leading-snug font-black text-rose-300" style={{ textShadow: "0 0 2vh #fb7185" }}>
           أخطأ الفريقان
           <br />

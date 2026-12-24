@@ -6,15 +6,17 @@ import type { GameStatus, HistoryEntry, TeamIndex, Timer } from "../../shared/ty
  *   bottom edge, the other links the right edge to the left edge.
  * - The host picks the first letter; after that, the team that answers right picks the next one.
  * - Players buzz from their phones; the first team to buzz answers. A wrong answer passes
- *   the chance to the other team. If both miss, the letter stays in play: the host opens the
- *   buzzers again or swaps the question (never the letter) until someone answers.
+ *   the chance to the other team. If both miss, the letter stays in play and the buzzers open
+ *   again by themselves, until someone answers. The host may swap the question (never the letter).
+ * - The buzzers are open from the moment a question is loaded, while the host reads it out; he
+ *   never opens them himself (asked 2026-12-24).
  * - The host clicks every letter on the board; the picking team just says which one.
  * - The questions come from the bank, filed under their letter.
  * - Each board won is 1 point; the host sets how many boards.
  */
 export type LettersStage =
   | "pick" //      choose the next cell
-  | "ready" //     cell chosen, question loaded or not yet
+  | "ready" //     cell chosen, no question yet (or closed buzzers, in games saved before 2026-12-24)
   | "buzzing" //   buzzers open
   | "answering" // a team has the turn
   | "cell-done" // the question is over

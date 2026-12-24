@@ -189,9 +189,11 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
       return { ok: true, state: { ...s, stage: "ready", cell: a.cell, question: null, questionShown: false, answerShown: false, tried: [false, false], responder: null, history: log(`${by} اختار حرف «${c.letter}»`) } };
     }
     case "load": {
-      if (s.stage !== "ready" && s.stage !== "buzzing") return fail("اختر الحرف أولًا.");
+      // Also while someone answers: after both teams missed, a quick press mustn't keep the host from swapping.
+      if (s.stage !== "ready" && s.stage !== "buzzing" && s.stage !== "answering") return fail("اختر الحرف أولًا.");
       const text = String(a.question?.text ?? "").trim();
       if (!text) return fail("اكتب السؤال.");
+      // The buzzers open at once: the host reads the question out while they're open.
       // A swapped question starts hidden and fresh; the one it replaces counts as used.
       const swapped = !!s.question;
       const used = s.question?.id ? [...new Set([...(s.usedQuestionIds ?? []), s.question.id])] : (s.usedQuestionIds ?? []);
@@ -199,6 +201,10 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
         ok: true,
         state: {
           ...s,
+          stage: "buzzing",
+          responder: null,
+          // Swapped while someone was answering: his countdown ends with him.
+          timer: s.stage === "answering" ? pauseTimer(s.timer, now) : s.timer,
           question: { id: a.question.id ?? null, text, answer: String(a.question.answer ?? "").trim(), notes: String(a.question.notes ?? "").trim() },
           questionShown: false,
           answerShown: false,
@@ -213,8 +219,9 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
       if (!s.question) return fail("لا يوجد سؤال.");
       return { ok: true, state: { ...s, questionShown: true } };
     case "open-buzzers":
+      // Loading opens them already; this is for games saved with a question loaded and closed buzzers.
+      if (s.stage === "buzzing") return { ok: true, state: s };
       if (s.stage !== "ready" || !s.question) return fail("حمّل السؤال أولًا.");
-      // Buzzers open straight after a letter is picked; the letter locks at the first press.
       return { ok: true, state: { ...s, stage: "buzzing", tried: [false, false], responder: null } };
     case "buzz": {
       if (s.stage !== "buzzing") return fail("الأزرار مغلقة.");
@@ -251,8 +258,8 @@ export function reduceLetters(s: LettersState, a: LettersAction, ctx: LettersCtx
         // Wrong: the chance passes straight to the other team.
         return { ok: true, state: { ...s, tried, responder: { team: opp, playerId: null }, lastJudgement: judged, history: log(`إجابة خاطئة: ${teamName(team)}، الفرصة لـ ${teamName(opp)}`) } };
       }
-      // Both missed: the letter stays in play. The host opens the buzzers again or swaps the question.
-      return { ok: true, state: { ...s, tried, stage: "ready", responder: null, lastJudgement: judged, timer: pauseTimer(s.timer, now), history: log(`أخطأ الفريقان، «${letter}» مستمرة`) } };
+      // Both missed: the letter stays in play and the buzzers open again for both teams.
+      return { ok: true, state: { ...s, tried: [false, false], stage: "buzzing", responder: null, lastJudgement: judged, timer: pauseTimer(s.timer, now), history: log(`أخطأ الفريقان، «${letter}» مستمرة`) } };
     }
     case "reveal-answer":
       if (!s.question) return fail("لا يوجد سؤال.");
