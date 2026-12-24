@@ -6,7 +6,7 @@ import { initLetters, lettersPublic, lettersTeamOf, reduceLetters, resetLetters 
 import type { LettersAction } from "../features/letters/types";
 import { initSinJeem, reduceSinJeem, resetSinJeem, sinJeemPublic, teamOf } from "../features/sin-jeem/logic";
 import type { SinJeemAction } from "../features/sin-jeem/types";
-import { initPossession, possessionPublic, possessionTeamOf, possessionUndoable, reducePossession, resetPossession, canBuzz as possessionCanBuzz, isBanned as isPossessionBanned, scoresOf } from "../features/possession/logic";
+import { initPossession, possessionPublic, possessionDeadline, possessionRestored, possessionTeamOf, possessionUndoable, reducePossession, resetPossession, canBuzz as possessionCanBuzz, isBanned as isPossessionBanned, scoresOf } from "../features/possession/logic";
 import type { PossessionAction } from "../features/possession/types";
 import { initTop10, reduceTop10, resetTop10, top10Deadline, top10Public, top10Restored, top10Undoable } from "../features/top10/logic";
 import type { Top10Action } from "../features/top10/types";
@@ -130,7 +130,12 @@ export function reduceSession(s: ChallengeSession, a: SessionAction, now: number
       if (!BUILT.includes(a.game)) return fail("لعبة غير معروفة.");
       const stack = s.undo[a.game];
       if (!stack?.length) return fail("لا يوجد شيء للتراجع عنه.");
-      const prev = a.game === "top10" ? top10Restored(s.undo.top10[s.undo.top10.length - 1], now) : stack[stack.length - 1];
+      const prev =
+        a.game === "top10"
+          ? top10Restored(s.undo.top10[s.undo.top10.length - 1], now)
+          : a.game === "possession"
+            ? possessionRestored(s.undo.possession[s.undo.possession.length - 1], now)
+            : stack[stack.length - 1];
       return done({ ...s, games: { ...s.games, [a.game]: prev }, undo: { ...s.undo, [a.game]: stack.slice(0, -1) } });
     }
     case "game:reset": {
@@ -271,7 +276,7 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
     if (ps.status === "playing" && possessionTeamOf(ps, player.id) !== null) {
       if (ps.marks.includes(player.id)) note = "عندك علم";
       else if (isPossessionBanned(ps, player.id)) note = "ممنوع هالجولة";
-      if (ps.stage === "buzzing") {
+      if (ps.stage === "buzzing" && !ps.briefing) {
         state = possessionCanBuzz(ps, player.id) ? "open" : "locked";
         if (state === "locked" && !note) note = "دور الفريق الثاني";
       } else if (ps.stage === "answering" && ps.responder) {
@@ -298,8 +303,10 @@ export function buzzView(s: ChallengeSession, player: Player, now: number): Buzz
 export function sessionDeadline(s: ChallengeSession): { at: number; action: SessionAction } | null {
   const f = footballDeadline(s.games.football);
   const t = top10Deadline(s.games.top10);
+  const p = possessionDeadline(s.games.possession);
   const all: { at: number; action: SessionAction }[] = [];
   if (f) all.push({ at: f.at, action: { type: "game", game: "football", action: f.action } });
   if (t) all.push({ at: t.at, action: { type: "game", game: "top10", action: t.action } });
+  if (p) all.push({ at: p.at, action: { type: "game", game: "possession", action: p.action } });
   return all.sort((a, b) => a.at - b.at)[0] ?? null;
 }

@@ -200,26 +200,28 @@ function Tower({ p, color, turn, raised, fell, miss }: { p: Slot; color: string;
   );
 }
 
-/** The middle: the answer timer while someone answers, a pulsing bolt while the buzzers are open. */
+/** The middle: the answer timer while someone answers, the other team's window after a wrong answer, a pulsing bolt while the buzzers are open. */
 function Core({ view, s, now }: { view: PublicView; s: PossessionPublic; now: number }) {
   const answering = s.stage === "answering" && s.responder;
-  const color = s.status === "finished" && s.winner !== null ? view.teams[s.winner].color : answering ? view.teams[s.responder!.team].color : SAND;
+  const stealing = s.stage === "buzzing" && s.phase === "steal" && s.stealTeam !== null;
+  const counting = answering || stealing;
+  const color = s.status === "finished" && s.winner !== null ? view.teams[s.winner].color : answering ? view.teams[s.responder!.team].color : stealing ? view.teams[s.stealTeam!].color : SAND;
   const sec = secondsLeft(s.timer, now);
   const total = s.timer.durationMs / 1000;
   const r = 44;
   const c = 2 * Math.PI * r;
   const frac = total > 0 ? Math.max(0, Math.min(1, sec / total)) : 0;
-  const danger = answering && sec <= 3;
+  const danger = counting && sec <= 3;
   const tone = danger ? "#fb7185" : color;
   return (
-    <div className={`relative flex shrink-0 items-center justify-center self-end transition-all duration-500 ${answering ? "mb-[8vh] size-[36vh]" : "mb-[12vh] size-[24vh]"}`}>
+    <div className={`relative flex shrink-0 items-center justify-center self-end transition-all duration-500 ${counting ? "mb-[8vh] size-[36vh]" : "mb-[12vh] size-[24vh]"}`}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" style={{ filter: `drop-shadow(0 0 2vh ${tone})` }}>
-        <circle cx="50" cy="50" r={r} fill="#0c0905" stroke={`${tone}44`} strokeWidth={answering ? 8 : 6} />
-        {answering && <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />}
+        <circle cx="50" cy="50" r={r} fill="#0c0905" stroke={`${tone}44`} strokeWidth={counting ? 8 : 6} />
+        {counting && <circle cx="50" cy="50" r={r} fill="none" stroke={tone} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />}
       </svg>
       {s.status === "finished" && s.winner !== null ? (
         <Trophy className="tv-pop relative size-[12vh]" style={{ color: view.teams[s.winner].color, filter: `drop-shadow(0 0 2.4vh ${view.teams[s.winner].color})` }} />
-      ) : answering ? (
+      ) : counting ? (
         <span className={`relative text-[18vh] leading-none font-black tabular-nums ${danger ? "tv-pulse text-rose-300" : "text-white"}`} style={{ textShadow: `0 0 4vh ${tone}` }}>
           {fmtTime(sec)}
         </span>

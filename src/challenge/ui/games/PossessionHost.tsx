@@ -2,7 +2,7 @@
 
 import { ArrowRight, Ban, Check, Eye, Flag, MonitorPlay, Pause, Play, RotateCcw, Timer as TimerIcon, Undo2, Shuffle, X, Zap } from "lucide-react";
 import { useState } from "react";
-import { canBuzz, isBanned, possessionRules } from "../../features/possession/logic";
+import { canBuzz, isBanned, isFresh, possessionRules } from "../../features/possession/logic";
 import { POSSESSION_FLAG_CAP, POSSESSION_TEAM_MAX, type PossessionAction, type PossessionState } from "../../features/possession/types";
 import { isRunning } from "../../shared/timer";
 import type { HostView, SessionAction, TeamIndex } from "../../shared/types";
@@ -241,12 +241,12 @@ function Play_({ view, s, go }: { view: HostView; s: PossessionState; go: Go }) 
 
   return (
     <>
-      {(s.stage === "load" || s.stage === "done" || (s.stage === "ready" && !s.questionShown)) && (
+      {(s.stage === "load" || s.stage === "done" || (isFresh(s) && !s.questionShown)) && (
         <Btn className="self-start" disabled={paused} onClick={() => go({ type: "rules", show: true })}>
           <Eye className="size-4" /> اعرض القوانين على الشاشة
         </Btn>
       )}
-      {(s.stage === "load" || s.stage === "ready") && !paused && <QuestionPicker view={view} s={s} go={go} />}
+      {(s.stage === "load" || isFresh(s)) && !paused && <QuestionPicker view={view} s={s} go={go} />}
 
       {s.question && (
         <Card title={`السؤال ${s.round} (خاص بالمقدّم)`} aside={<span className="text-xs text-neutral-400">{s.questionShown ? "ظاهر على الشاشة" : "مخفي عن الشاشة"}</span>}>
@@ -436,10 +436,11 @@ function TimerCard({ s, go, offset }: { s: PossessionState; go: Go; offset: numb
   const now = useNow(s.timer.startedAt !== null, offset);
   const left = secondsLeft(s.timer, now);
   const running = isRunning(s.timer, now);
+  const steal = s.stage === "buzzing" && s.phase === "steal";
   return (
-    <Card title={<span className="flex items-center gap-2"><TimerIcon className="size-4" /> مؤقت الجواب</span>}>
+    <Card title={<span className="flex items-center gap-2"><TimerIcon className="size-4" /> {steal ? "أفضلية الفريق الثاني" : "مؤقت الجواب"}</span>}>
       <p className={`text-center text-6xl font-black tabular-nums ${left <= 3 && running ? "text-rose-400" : "text-white"}`}>{fmtTime(left)}</p>
-      <p className="mt-1 text-center text-xs text-neutral-500">يبدأ مع أول ضغطة ويوقف عند الصفر. أنت تحكم.</p>
+      <p className="mt-1 text-center text-xs text-neutral-500">{steal ? "إذا خلص الوقت وما ضغط أحد، تنفتح الأزرار للكل لحالها." : "يبدأ مع أول ضغطة ويوقف عند الصفر. أنت تحكم."}</p>
       <div className="mt-3 flex gap-2">
         {running ? (
           <Btn className="flex-1" onClick={() => go({ type: "timer", op: "pause" })}>

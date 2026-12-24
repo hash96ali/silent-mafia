@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canBuzz, initPossession, possessionPublic, reducePossession, resetPossession } from "@/challenge/features/possession/logic";
+import { canBuzz, initPossession, possessionDeadline, possessionPublic, possessionRestored, reducePossession, resetPossession } from "@/challenge/features/possession/logic";
 import type { PossessionAction, PossessionState } from "@/challenge/features/possession/types";
 import type { Player } from "@/challenge/shared/types";
 
@@ -27,7 +27,7 @@ const err = (s: PossessionState, a: PossessionAction) => {
 };
 const q = { id: "q1", text: "عاصمة عمان؟", answer: "مسقط", notes: "سري" };
 const started = () => run(initPossession(), { type: "configure", lineup: [["a1", "a2", "a3"], ["b1", "b2", "b3"]] }, { type: "start" }, { type: "rules", show: false });
-const open = (s = started()) => run(s, { type: "load", question: q }, { type: "open-buzzers" });
+const open = (s = started()) => run(s, { type: "load", question: q });
 /** One full question: `who` buzzes, is right and marks himself. */
 const markSelf = (s: PossessionState, who: string) => run(open(s), { type: "buzz", playerId: who }, { type: "judge", correct: true }, { type: "claim", kind: "self" }, { type: "next-question" });
 
@@ -44,8 +44,12 @@ describe("الاستحواذ", () => {
     expect(possessionPublic(s, players).briefing).toBe(true);
     expect(err(s, { type: "load", question: q })).toBeTruthy();
     const go = run(s, { type: "rules", show: false }, { type: "load", question: q });
-    expect(go.stage).toBe("ready");
-    expect(err(open(started()), { type: "rules", show: true })).toBeTruthy();
+    expect(go.stage).toBe("buzzing");
+    // The rules can come back until someone buzzes; the buzzers wait behind them.
+    const again = run(go, { type: "rules", show: true });
+    expect(canBuzz(again, "a1")).toBe(false);
+    expect(canBuzz(run(again, { type: "rules", show: false }), "a1")).toBe(true);
+    expect(err(run(go, { type: "buzz", playerId: "a1" }), { type: "rules", show: true })).toBeTruthy();
   });
 
   it("the first buzz answers and starts the timer", () => {
@@ -108,6 +112,53 @@ describe("الاستحواذ", () => {
     expect(s.marks).toEqual(["a3", "b3"]);
   });
 
+  it("the buzzers are open as soon as the question is loaded, with it still off the TV", () => {
+    let s = open(markSelf(started(), "a1"));
+    expect(s.stage).toBe("buzzing");
+    expect(canBuzz(s, "a1")).toBe(false); // flag up
+    expect(canBuzz(s, "a2")).toBe(true);
+    // Until someone buzzes the host can swap the question.
+    s = run(s, { type: "load", question: { ...q, id: "q2", text: "سؤال ثاني" } });
+    s = run(s, { type: "buzz", playerId: "b1" });
+    expect(possessionPublic(s, players).question).toBeNull();
+    expect(err(s, { type: "load", question: q })).toBeTruthy();
+    s = run(s, { type: "judge", correct: false });
+    expect(err(s, { type: "load", question: q })).toBeTruthy();
+    expect(possessionPublic(run(s, { type: "show-question" }), players).question).toBe("سؤال ثاني");
+  });
+
+  it("the other team has 20 seconds after a wrong answer, then the buzzers open to everyone", () => {
+    const at = (s: PossessionState, a: PossessionAction, t: number) => reducePossession(s, a, { now: t, players });
+    let s = run(open(), { type: "buzz", playerId: "a1" });
+    expect(possessionDeadline(s)).toBeNull(); // the answer timer never moves the game on
+    s = run(s, { type: "judge", correct: false });
+    expect(possessionDeadline(s)).toEqual({ at: now + 20_000, action: { type: "steal-over" } });
+    expect(at(s, { type: "steal-over" }, now + 19_000).ok).toBe(false);
+
+    // A buzz in time stops the window and starts a normal answer.
+    const taken = run(s, { type: "buzz", playerId: "b1" });
+    expect(taken.timer.durationMs).toBe(10_000);
+    expect(possessionDeadline(taken)).toBeNull();
+
+    const over = at(s, { type: "steal-over" }, now + 20_050);
+    if (!over.ok) throw new Error(over.error);
+    expect(over.state.phase).toBe("all");
+    expect(canBuzz(over.state, "a1")).toBe(true);
+    expect(canBuzz(over.state, "b1")).toBe(true);
+    expect(possessionDeadline(over.state)).toBeNull();
+
+    // A pause holds the window; resuming carries on with what was left.
+    const held = at(s, { type: "pause" }, now + 5_000);
+    if (!held.ok) throw new Error(held.error);
+    expect(possessionDeadline(held.state)).toBeNull();
+    const back = at(held.state, { type: "resume" }, now + 60_000);
+    if (!back.ok) throw new Error(back.error);
+    expect(possessionDeadline(back.state)?.at).toBe(now + 75_000);
+
+    // Undoing a slip press gives the team its full window again.
+    expect(possessionDeadline(possessionRestored(s, now + 90_000))?.at).toBe(now + 110_000);
+  });
+
   it("the host can cancel a question; nobody gets a mark", () => {
     const s = run(open(), { type: "buzz", playerId: "a1" }, { type: "judge", correct: false }, { type: "cancel-question" });
     expect(s.stage).toBe("done");
@@ -138,7 +189,7 @@ describe("الاستحواذ", () => {
     expect(p.question).toBeNull();
     expect(JSON.stringify(p)).not.toContain("مسقط");
     expect(JSON.stringify(p)).not.toContain("سري");
-    s = run(s, { type: "open-buzzers" });
+    s = run(s, { type: "show-question" });
     p = possessionPublic(s, players);
     expect(p.question).toBe(q.text);
     expect(p.answer).toBeNull();

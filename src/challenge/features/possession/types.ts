@@ -7,8 +7,10 @@ import type { GameStatus, HistoryEntry, TeamIndex, Timer } from "../../shared/ty
  *   green mark can't buzz.
  * - A right answer gives the answerer a choice: put a mark on himself, or take a mark
  *   away from an opponent player he chooses (then he gets no mark himself).
+ * - The buzzers are open from the moment a question is loaded, before it is on the TV:
+ *   the host reads it out and shows it when he likes (asked 2026-12-24).
  * - A wrong answer passes the question to the other team: only its players (without a
- *   mark) can buzz. If they miss too, the buzzers open to everyone without a mark, again
+ *   mark) can buzz, for 20 seconds. If they miss too, or nobody buzzes in time, the buzzers open to everyone without a mark, again
  *   and again, until someone answers right or the host cancels the question.
  * - The answer timer is for show: it stops at zero and the host judges.
  * - The first team whose players all have a green mark wins.
@@ -17,18 +19,21 @@ import type { GameStatus, HistoryEntry, TeamIndex, Timer } from "../../shared/ty
  */
 export type PossessionStage =
   | "load" //      no question yet
-  | "ready" //     question loaded, buzzers closed
+  | "ready" //     question loaded, buzzers closed (only in games saved before 2026-12-24)
   | "buzzing" //   buzzers open (who may buzz depends on `phase`)
   | "answering" // a player has the turn
   | "reward" //    right answer: mark himself or take one from the opponent
   | "done"; //     question over
 
-/** open: everyone without a mark · steal: only `stealTeam` (after a wrong answer) · all: everyone again (both missed). */
+/** open: everyone without a mark · steal: only `stealTeam` (after a wrong answer) · all: everyone again (they missed too, or ran out of time). */
 export type PossessionPhase = "open" | "steal" | "all";
 
 export const POSSESSION_TEAM_MAX = 3;
 /** At most this many flags fly at once (both teams); then a right answer must take one down. */
 export const POSSESSION_FLAG_CAP = 3;
+
+/** Seconds the other team has the buzzers to itself after a wrong answer. */
+export const POSSESSION_STEAL_SEC = 20;
 
 export type PossessionQuestion = { id: string | null; text: string; answer: string; notes: string };
 
@@ -50,6 +55,7 @@ export type PossessionState = {
   /** 1-based number of the question being played. */
   round: number;
   history: HistoryEntry[];
+  /** The answer countdown; after a wrong answer, the other team's window. */
   timer: Timer;
   stage: PossessionStage;
   phase: PossessionPhase;
@@ -76,7 +82,10 @@ export type PossessionAction =
   | { type: "finish" }
   | { type: "load"; question: PossessionQuestion }
   | { type: "show-question" }
+  /** For a game saved with a question loaded and the buzzers still closed. */
   | { type: "open-buzzers" }
+  /** Sent by the server when the other team's window runs out. */
+  | { type: "steal-over" }
   | { type: "buzz"; playerId: string }
   /** The host picks who buzzed first (a phone that isn't connected). */
   | { type: "set-responder"; playerId: string }

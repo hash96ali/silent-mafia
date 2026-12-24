@@ -1,6 +1,6 @@
-import { makeTimer, pauseTimer, resetTimer, startTimer } from "../../shared/timer";
+import { makeTimer, pauseTimer, remaining, resetTimer, startTimer } from "../../shared/timer";
 import type { Player, Team, TeamIndex } from "../../shared/types";
-import { POSSESSION_FLAG_CAP, POSSESSION_TEAM_MAX, type PossessionAction, type PossessionPublic, type PossessionState } from "./types";
+import { POSSESSION_FLAG_CAP, POSSESSION_STEAL_SEC, POSSESSION_TEAM_MAX, type PossessionAction, type PossessionPublic, type PossessionState } from "./types";
 
 export const POSSESSION_DEFAULTS = { answerSec: 10 };
 
@@ -11,7 +11,7 @@ export function possessionRules(answerSec: number): string[] {
     `بعد ما تضغط عندك \u2066${answerSec}\u2069 ثواني تجاوب.`,
     "الجواب الصح: ترفع علمك على برجك، أو تطيح علم لاعب من الخصم.",
     "ما يرتفع أكثر من ٣ أعلام، إذا صاروا ٣ لازم تطيح علم.",
-    "الجواب الغلط: السؤال ينتقل للفريق الثاني، وإذا غلطوا ينفتح للكل.",
+    `الجواب الغلط: الفريق الثاني له \u2066${POSSESSION_STEAL_SEC}\u2069 ثانية، وإذا غلطوا أو ما ضغطوا ينفتح للكل.`,
     "اللي يغش، المقدّم يمنعه من جولة أو يشيل علمه.",
     "أول فريق يرفع أعلام كل لاعبينه يفوز.",
   ];
@@ -53,8 +53,25 @@ type Result = { ok: true; state: PossessionState } | { ok: false; error: string 
 const other = (t: TeamIndex): TeamIndex => (t === 0 ? 1 : 0);
 const fail = (error: string): Result => ({ ok: false, error });
 
-/** Timer clicks aren't worth an undo step. */
-export const possessionUndoable = (a: PossessionAction) => a.type !== "timer";
+/** Timer clicks, and the server ending the other team's window, aren't worth an undo step. */
+export const possessionUndoable = (a: PossessionAction) => a.type !== "timer" && a.type !== "steal-over";
+
+/** The other team's window after a wrong answer: only they may buzz until it runs out. */
+const stealing = (s: PossessionState) => s.stage === "buzzing" && s.phase === "steal";
+const stealTimer = (now: number) => startTimer(makeTimer(POSSESSION_STEAL_SEC), now);
+
+/** An earlier state brought back by undo. A steal window starts over, as its old clock has run on since. */
+export const possessionRestored = (s: PossessionState, now: number): PossessionState =>
+  s.status === "playing" && stealing(s) ? { ...s, timer: stealTimer(now) } : s;
+
+/** When the other team's window runs out, the server opens the buzzers to everyone. */
+export function possessionDeadline(s: PossessionState): { at: number; action: PossessionAction } | null {
+  if (s.status !== "playing" || !stealing(s) || s.timer.startedAt === null) return null;
+  return { at: s.timer.startedAt + s.timer.remainingMs, action: { type: "steal-over" } };
+}
+
+/** Nobody has buzzed on this question yet, so it can still be swapped. */
+export const isFresh = (s: PossessionState) => s.stage === "ready" || (s.stage === "buzzing" && s.phase === "open");
 
 export function possessionTeamOf(s: PossessionState, playerId: string): TeamIndex | null {
   if (s.lineup[0].includes(playerId)) return 0;
@@ -71,7 +88,7 @@ export const isBanned = (s: PossessionState, playerId: string) => (s.bans ?? [])
 /** Whether this player may buzz right now. */
 export function canBuzz(s: PossessionState, playerId: string): boolean {
   const team = possessionTeamOf(s, playerId);
-  if (team === null || s.stage !== "buzzing" || s.marks.includes(playerId) || isBanned(s, playerId)) return false;
+  if (team === null || s.briefing || s.stage !== "buzzing" || s.marks.includes(playerId) || isBanned(s, playerId)) return false;
   return s.phase !== "steal" || team === s.stealTeam;
 }
 
@@ -124,7 +141,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       return { ok: true, state: { ...s, status: "paused", timer: pauseTimer(s.timer, now) } };
     case "resume":
       if (s.status !== "paused") return fail("اللعبة ليست متوقفة.");
-      return { ok: true, state: { ...s, status: "playing" } };
+      return { ok: true, state: { ...s, status: "playing", timer: stealing(s) ? startTimer(s.timer, now) : s.timer } };
     case "finish":
       if (s.status === "setup" || s.status === "finished") return fail("لا توجد لعبة جارية.");
       return { ok: true, state: { ...s, status: "finished", timer: pauseTimer(s.timer, now), history: log("انتهت اللعبة") } };
@@ -134,14 +151,14 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
   if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
 
   if (a.type === "rules") {
-    if (a.show && s.stage !== "load" && s.stage !== "done" && s.stage !== "ready") return fail("اعرض القوانين بين الأسئلة.");
+    if (a.show && s.stage !== "load" && s.stage !== "done" && !isFresh(s)) return fail("اعرض القوانين بين الأسئلة.");
     return { ok: true, state: { ...s, briefing: !!a.show } };
   }
   if (s.briefing && a.type !== "ban" && a.type !== "unban" && a.type !== "strip" && a.type !== "timer") return fail("القوانين على الشاشة. ابدأ اللعب أولًا.");
 
   switch (a.type) {
     case "load": {
-      if (s.stage !== "load" && s.stage !== "ready") return fail("الأزرار انفتحت على هذا السؤال. ألغه أولًا.");
+      if (s.stage !== "load" && !isFresh(s)) return fail("فيه لاعب ضغط على هذا السؤال. ألغه أولًا.");
       const text = String(a.question?.text ?? "").trim();
       if (!text) return fail("اكتب السؤال.");
       const used = s.question?.id ? [...new Set([...(s.usedQuestionIds ?? []), s.question.id])] : (s.usedQuestionIds ?? []);
@@ -149,7 +166,13 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
         ok: true,
         state: {
           ...s,
-          stage: "ready",
+          // The buzzers open at once, with the question still off the TV: the host reads it out.
+          stage: "buzzing",
+          phase: "open",
+          stealTeam: null,
+          responder: null,
+          lastJudgement: null,
+          lastClaim: null,
           question: { id: a.question.id ?? null, text, answer: String(a.question.answer ?? "").trim(), notes: String(a.question.notes ?? "").trim() },
           questionShown: false,
           answerShown: false,
@@ -162,7 +185,10 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       return { ok: true, state: { ...s, questionShown: true } };
     case "open-buzzers":
       if (s.stage !== "ready" || !s.question) return fail("حمّل السؤال أولًا.");
-      return { ok: true, state: { ...s, stage: "buzzing", phase: "open", stealTeam: null, questionShown: true, responder: null, lastJudgement: null, lastClaim: null } };
+      return { ok: true, state: { ...s, stage: "buzzing", phase: "open", stealTeam: null, responder: null, lastJudgement: null, lastClaim: null } };
+    case "steal-over":
+      if (!stealing(s) || remaining(s.timer, now) > 0) return fail("وقت الفريق الثاني ما انتهى.");
+      return { ok: true, state: { ...s, phase: "all", stealTeam: null, timer: makeTimer(s.answerSec), history: log("انتهى وقت الفريق الثاني، الأزرار مفتوحة للكل") } };
     case "buzz": {
       if (s.stage !== "buzzing") return fail("الأزرار مغلقة.");
       const team = possessionTeamOf(s, a.playerId);
@@ -188,7 +214,7 @@ export function reducePossession(s: PossessionState, a: PossessionAction, ctx: P
       // Wrong: first to the other team, then open to everyone without a mark until someone gets it.
       if (s.phase === "open") {
         const opp = other(team);
-        return { ok: true, state: { ...s, stage: "buzzing", phase: "steal", stealTeam: opp, responder: null, lastJudgement: judged, timer, history: log(`إجابة خاطئة: ${name(playerId)}، السؤال لـ ${teamName(opp)}`) } };
+        return { ok: true, state: { ...s, stage: "buzzing", phase: "steal", stealTeam: opp, responder: null, lastJudgement: judged, timer: stealTimer(now), history: log(`إجابة خاطئة: ${name(playerId)}، السؤال لـ ${teamName(opp)}`) } };
       }
       return { ok: true, state: { ...s, stage: "buzzing", phase: "all", stealTeam: null, responder: null, lastJudgement: judged, timer, history: log(`إجابة خاطئة: ${name(playerId)}، الأزرار مفتوحة للكل`) } };
     }
