@@ -30,9 +30,11 @@ export const LEVELS: Level[] = ["easy", "medium", "hard", "insane"];
 export const LEVEL_NAMES: Record<Level, string> = { easy: "سهل", medium: "متوسط", hard: "صعب", insane: "فل حنكه" };
 /** Round types drawn from every level, whatever the match's level: «بنك» mixes easy and hard by luck. */
 export const MIXED_LEVEL_SUBS: readonly string[] = ["bank"];
-/** A question fits a match's level when they match, when either has no level yet, or when its round mixes levels. */
+/** Round types whose «فل حنكه» takes only questions marked «فل حنكه», never ones with no level (asked 2026-12-24). */
+export const STRICT_INSANE_SUBS: readonly string[] = ["acting", "password"];
+/** A question fits a match's level when they match, when either has no level yet (see STRICT_INSANE_SUBS), or when its round mixes levels. */
 export const fitsLevel = (q: { level?: Level; sub?: string | null }, level: Level | undefined): boolean =>
-  !level || !q.level || q.level === level || (!!q.sub && MIXED_LEVEL_SUBS.includes(q.sub));
+  !level || q.level === level || (!q.level && !(level === "insane" && !!q.sub && STRICT_INSANE_SUBS.includes(q.sub))) || (!!q.sub && MIXED_LEVEL_SUBS.includes(q.sub));
 
 /** A question in the shared bank, always tied to one game (and subcategory). */
 export type Question = {
@@ -49,7 +51,7 @@ export type Question = {
   media?: string | null;
   /** One image per item, same order as items (club logos for مسيرة لاعب). */
   itemMedia?: (string | null)[];
-  /** Missing on questions not given a level yet: those are drawn at every level. */
+  /** Missing on questions not given a level yet: those are drawn at every level (but not at «فل حنكه» in STRICT_INSANE_SUBS). */
   level?: Level;
   createdAt: number;
   /** When a match last put it on the table (missing: never played). Draws prefer the ones played longest ago. */

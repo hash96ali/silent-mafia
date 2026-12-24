@@ -110,7 +110,7 @@ export function subTotal(subs: SubStates, id: SubId): number {
   return (subs[id] as { total: number }).total;
 }
 
-/** Reset keeps the setup (subcategories, lineup, round counts, Acting list, Bank options) and clears play. */
+/** Reset keeps the setup (subcategories, lineup, round counts, Bank options) and clears play. The Acting names go too: they were drawn for the old match and its level. */
 export function resetFootball(s: FootballState): FootballState {
   const t = s.subs;
   return {
@@ -120,7 +120,7 @@ export function resetFootball(s: FootballState): FootballState {
     ...(s.level ? { level: s.level } : {}),
     subs: {
       habd: initHabd(t.habd.total),
-      acting: initActing(t.acting.total, t.acting.list),
+      acting: initActing(t.acting.total),
       password: initPassword(t.password.total),
       auction: initAuction(t.auction.total),
       commentator: initCommentator(t.commentator.total),
@@ -654,7 +654,8 @@ export function reduceFootball(s: FootballState, a: FootballAction, ctx: Footbal
       if (!s.level) return fail("اختر المستوى.");
       if (!s.selected.length) return fail("اختر فئة واحدة على الأقل.");
       if (s.lineup[0].length !== 2 || s.lineup[1].length !== 2) return fail("كل فريق يحتاج لاعبين اثنين.");
-      return { ok: true, state: { ...s, status: "playing", history: [{ at: now, round: 0, text: "بدأت \u206690+\u2069" }] } };
+      // Names are drawn during a match, at its level. Any still here were kept by an older reset, maybe from another level.
+      return { ok: true, state: { ...s, subs: { ...s.subs, acting: initActing(s.subs.acting.total) }, status: "playing", history: [{ at: now, round: 0, text: "بدأت \u206690+\u2069" }] } };
     case "pause":
       if (s.status !== "playing") return fail("اللعبة ليست قيد اللعب.");
       return { ok: true, state: { ...s, status: "paused" } };

@@ -497,6 +497,30 @@ describe("levels", () => {
     expect(LEVEL_NAMES.insane).toBe("فل حنكه");
   });
 
+  it("keeps «فل حنكه» to itself in بدون كلام and كلمة السر", () => {
+    for (const sub of ["acting", "password"]) {
+      const qs = [{ sub }, { sub, level: "easy" as const }, { sub, level: "hard" as const }, { sub, level: "insane" as const }];
+      expect(qs.filter((q) => fitsLevel(q, "insane"))).toEqual([{ sub, level: "insane" }]);
+      expect(qs.filter((q) => fitsLevel(q, "easy"))).toEqual([{ sub }, { sub, level: "easy" }]);
+    }
+  });
+
+  it("draws new بدون كلام names for each match, so one level's names never carry into another", () => {
+    const names = Array.from({ length: 10 }, (_, i) => `سهل ${i}`);
+    let s = run(initFootball(), { type: "configure", selected: ["acting"], lineup: [["a1", "a2"], ["b1", "b2"]], level: "easy" });
+    s = run(s, { type: "start" });
+    s = run(s, { type: "open", sub: "acting" });
+    s = run(s, { type: "rules", show: false });
+    s = run(s, { type: "sub", sub: "acting", action: { type: "set-list", names } });
+    expect(s.subs.acting.list).toHaveLength(10);
+    const old = s.subs.acting.list;
+    s = run(resetFootball(s), { type: "configure", level: "insane" });
+    expect(s.subs.acting.list).toEqual([]);
+    // A session saved with a leftover list (from before this fix) is cleaned when the match starts.
+    s = { ...s, subs: { ...s.subs, acting: { ...s.subs.acting, list: old } } };
+    expect(run(s, { type: "start" }).subs.acting.list).toEqual([]);
+  });
+
   it("بنك draws from every level, mixed, whatever the match's level", () => {
     const qs = [
       { sub: "bank", level: "easy" as const },
