@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import type { BuzzView, ClientToServer, HostView, PublicView, ServerToClient, SessionAction } from "../shared/types";
+import { applyHostUpdate } from "../shared/hostUpdate";
+import type { BuzzView, ClientToServer, HostUpdate, HostView, PublicView, ServerToClient, SessionAction } from "../shared/types";
 
 type ChallengeSocket = Socket<ServerToClient, ClientToServer>;
 export type CallResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
@@ -101,8 +102,14 @@ function useClockOffset() {
 
 export type Conn = "connecting" | "live" | "offline" | "gone";
 
-/** Joins and rejoins (after every reconnect) with `join`, and keeps the latest state. */
-function useLive<V extends { serverNow: number }>(event: "host:state" | "display:state" | "buzz:state", join: (() => Promise<CallResult>) | null) {
+const replace = <V,>(_prev: V | null, v: V): V | null => v;
+
+/** Joins and rejoins (after every reconnect) with `join`, and keeps the latest state. `merge` must be a stable, pure function. */
+function useLive<V extends { serverNow: number }, U extends { serverNow: number } = V>(
+  event: "host:state" | "display:state" | "buzz:state",
+  join: (() => Promise<CallResult>) | null,
+  merge: (prev: V | null, update: U) => V | null,
+) {
   const [view, setView] = useState<V | null>(null);
   const [conn, setConn] = useState<Conn>("connecting");
   const { offset, sync } = useClockOffset();
@@ -110,9 +117,9 @@ function useLive<V extends { serverNow: number }>(event: "host:state" | "display
   useEffect(() => {
     if (!join) return;
     const s = getSocket();
-    const onState = (v: V) => {
-      sync(v.serverNow);
-      setView(v);
+    const onState = (u: U) => {
+      sync(u.serverNow);
+      setView((prev) => merge(prev, u));
     };
     const rejoin = async () => {
       const res = await join();
@@ -131,26 +138,26 @@ function useLive<V extends { serverNow: number }>(event: "host:state" | "display
       s.off("disconnect", onDown);
       s.off("session:gone", onGone);
     };
-  }, [event, join, sync]);
+  }, [event, join, sync, merge]);
 
   return { view, conn, offset };
 }
 
 export function useHost(creds: HostCreds | null) {
   const join = useCallback(() => call("host:join", creds), [creds]);
-  const live = useLive<HostView>("host:state", creds ? join : null);
+  const live = useLive<HostView, HostUpdate>("host:state", creds ? join : null, applyHostUpdate);
   const act = useCallback((a: SessionAction) => call("host:act", a), []);
   return { ...live, act };
 }
 
 export function useDisplay(code: string) {
   const join = useCallback(() => call("display:join", { code }), [code]);
-  return useLive<PublicView>("display:state", join);
+  return useLive<PublicView>("display:state", join, replace);
 }
 
 export function useBuzz(code: string, playerId: string | null) {
   const join = useCallback(() => call("buzz:join", { code, playerId }), [code, playerId]);
-  return useLive<BuzzView>("buzz:state", playerId ? join : null);
+  return useLive<BuzzView>("buzz:state", playerId ? join : null, replace);
 }
 
 /** Re-renders a few times a second while a countdown runs. */

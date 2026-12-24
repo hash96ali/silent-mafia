@@ -1,11 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import type { Namespace, Server, Socket } from "socket.io";
-import type { Ack, ChallengeSession, ClientToServer, ServerToClient, SessionAction } from "../shared/types";
+import type { Ack, ChallengeSession, ClientToServer, ServerToClient, Question, SessionAction } from "../shared/types";
+import { toHostUpdate } from "../shared/hostUpdate";
 import { buzz, buzzView, createSession, hostView, newCode, publicView, reduceSession, sessionDeadline } from "./session";
 import type { Store } from "./store";
 import { hasPass } from "../../server/siteGate";
 
-type Data = { code?: string; role?: "host" | "display" | "buzz"; playerId?: string };
+type Data = { code?: string; role?: "host" | "display" | "buzz"; playerId?: string; /** The bank as this host last got it. */ bank?: Question[] };
 type NS = Namespace<ClientToServer, ServerToClient, Record<string, never>, Data>;
 type Sock = Socket<ClientToServer, ServerToClient, Record<string, never>, Data>;
 
@@ -54,10 +55,20 @@ export function registerChallengeHandlers(io: Server, store: Store, opts: { host
     deadlines.set(s.code, t);
   }
 
+  /** Sends a host its view, with only the bank changes it hasn't got yet. */
+  function sendHost(sock: Sock, s: ChallengeSession, now: number): void {
+    const content = store.content();
+    sock.emit("host:state", toHostUpdate(hostView(s, content, now), sock.data.bank ?? null));
+    sock.data.bank = content;
+  }
+
   async function broadcast(s: ChallengeSession): Promise<void> {
     schedule(s);
     const now = Date.now();
-    ns.to(room("host", s.code)).emit("host:state", hostView(s, store.content(), now));
+    for (const id of ns.adapter.rooms.get(room("host", s.code)) ?? []) {
+      const sock = ns.sockets.get(id);
+      if (sock) sendHost(sock, s, now);
+    }
     ns.to(room("display", s.code)).emit("display:state", publicView(s, now));
     for (const sock of await ns.in(room("buzz", s.code)).fetchSockets()) {
       const p = s.players.find((x) => x.id === sock.data.playerId);
@@ -72,7 +83,7 @@ export function registerChallengeHandlers(io: Server, store: Store, opts: { host
     for (const [, sock] of ns.sockets) {
       if (sock.data.role !== "host" || !sock.data.code) continue;
       const s = store.get(sock.data.code);
-      if (s) sock.emit("host:state", hostView(s, store.content(), now));
+      if (s) sendHost(sock, s, now);
     }
   }
 
@@ -104,7 +115,7 @@ export function registerChallengeHandlers(io: Server, store: Store, opts: { host
       sock.join(room("host", s.code));
       schedule(s); // after a restart, pick up a timer that was running
       ack({ ok: true, data: undefined });
-      sock.emit("host:state", hostView(s, store.content(), Date.now()));
+      sendHost(sock, s, Date.now());
     });
 
     sock.on("host:act", (action: SessionAction, ackRaw) => {

@@ -102,6 +102,9 @@ export type HostView = {
   serverNow: number;
 };
 
+/** What is sent to the host: the whole bank on joining, then only the questions that changed. */
+export type HostUpdate = Omit<HostView, "content"> & { content?: Question[]; bank?: { set: Question[]; removed: string[] } };
+
 /** What the TV may see. Built on the server; never holds secrets. */
 export type PublicView = {
   code: string;
@@ -148,7 +151,7 @@ export type ClientToServer = {
 };
 
 export type ServerToClient = {
-  "host:state": (v: HostView) => void;
+  "host:state": (v: HostUpdate) => void;
   "display:state": (v: PublicView) => void;
   "buzz:state": (v: BuzzView) => void;
   "session:gone": () => void;

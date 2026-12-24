@@ -11,7 +11,8 @@ import { registerChallengeHandlers } from "@/challenge/server/handlers";
 import { buzz, buzzView, createSession, hostView, publicView, reduceSession } from "@/challenge/server/session";
 import { filePersistence, noPersistence } from "@/challenge/server/persistence";
 import { openStore } from "@/challenge/server/store";
-import type { BuzzView, ChallengeSession, HostView, PublicView, SessionAction } from "@/challenge/shared/types";
+import { applyHostUpdate } from "@/challenge/shared/hostUpdate";
+import type { BuzzView, ChallengeSession, HostUpdate, HostView, PublicView, SessionAction } from "@/challenge/shared/types";
 
 function apply(s: ChallengeSession, ...actions: SessionAction[]): ChallengeSession {
   for (const a of actions) {
@@ -232,6 +233,57 @@ describe("host, display and buzzers over sockets", () => {
     const first = next<PublicView>(tv2, "display:state");
     await call(tv2, "display:join", { code });
     expect((await first).game?.state.scores).toEqual([0, 1]);
+  });
+
+  it("sends the host the whole bank once, then only the questions that changed", async () => {
+    const host = open();
+    const created = await call<{ code: string; token: string }>(host, "host:create", {});
+    if (!created.ok) throw new Error(created.error);
+    const updates: HostUpdate[] = [];
+    let view: HostView | null = null;
+    host.on("host:state", (u: HostUpdate) => {
+      updates.push(u);
+      view = applyHostUpdate(view, u);
+    });
+    // An update is sent before the next call's answer, so after this everything earlier has arrived.
+    const settle = () => call(host, "host:info");
+    const content = () => (view as HostView | null)!.content;
+    const draft = { game: "sinJeem", sub: null, hint: "", notes: "" };
+
+    await call(host, "host:join", created.data);
+    await settle();
+    expect(updates[0].content).toBeDefined();
+    const start = content().length;
+
+    const a = await call<{ id: string }>(host, "content:save", { ...draft, text: "سؤال أول", answer: "أ" });
+    const b = await call<{ id: string }>(host, "content:save", { ...draft, text: "سؤال ثاني", answer: "ب" });
+    if (!a.ok || !b.ok) throw new Error("save failed");
+    await settle();
+    expect(content().slice(start).map((q) => q.text)).toEqual(["سؤال أول", "سؤال ثاني"]);
+
+    // A plain action carries no questions at all.
+    await call(host, "host:act", { type: "display:show", game: "sinJeem" });
+    await settle();
+    expect(updates.at(-1)!.activeGame).toBe("sinJeem");
+    expect(updates.at(-1)).not.toHaveProperty("content");
+    expect(updates.at(-1)).not.toHaveProperty("bank");
+
+    // An edit sends only that question, and keeps its place.
+    await call(host, "content:save", { ...draft, id: a.data.id, text: "سؤال أول معدّل", answer: "أ" });
+    await settle();
+    expect(updates.at(-1)!.bank?.set.map((q) => q.id)).toEqual([a.data.id]);
+    expect(content().slice(start).map((q) => q.text)).toEqual(["سؤال أول معدّل", "سؤال ثاني"]);
+
+    await call(host, "content:delete", a.data.id);
+    await settle();
+    expect(updates.at(-1)!.bank).toEqual({ set: [], removed: [a.data.id] });
+
+    // A second host screen, or a reconnect, starts from the whole bank and matches.
+    const host2 = open();
+    const first = next<HostUpdate>(host2, "host:state");
+    await call(host2, "host:join", created.data);
+    expect((await first).content).toEqual(content());
+    await call(host2, "content:delete", b.data.id);
   });
 
   it("asks for the host password when one is set", async () => {

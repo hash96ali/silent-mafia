@@ -20,7 +20,8 @@ import { join } from "node:path";
 import { io, type Socket } from "socket.io-client";
 import { checkAll, toDraft, type Proposal } from "../src/challenge/shared/bankImport";
 import { GATE_COOKIE, gateToken } from "../src/server/siteGate";
-import type { HostView, Question } from "../src/challenge/shared/types";
+import { applyHostUpdate } from "../src/challenge/shared/hostUpdate";
+import type { HostUpdate, HostView, Question } from "../src/challenge/shared/types";
 
 const ONLINE = "https://silent-mafia.onrender.com";
 const args = process.argv.slice(2);
@@ -47,7 +48,7 @@ function call<T>(s: Socket, ev: string, p?: unknown): Promise<Ack<T>> {
 async function connect(): Promise<{ s: Socket; bank: Question[]; creds: { code: string; token: string } }> {
   const s = io(`${url}/challenge`, { transports: ["websocket"], timeout: 20_000 });
   let view: HostView | null = null;
-  s.on("host:state", (v: HostView) => (view = v));
+  s.on("host:state", (u: HostUpdate) => (view = applyHostUpdate(view, u)));
   await new Promise<void>((resolve, reject) => {
     s.once("connect", () => resolve());
     s.once("connect_error", (e) => reject(new Error(`ما قدرت أتصل بـ ${url}: ${e.message}`)));
